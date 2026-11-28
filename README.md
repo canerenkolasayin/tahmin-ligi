@@ -54,6 +54,18 @@ A Süper Lig 2026–27 score-prediction league for four friends.
   from the service worker cache fails to display). A team without a logo shows its initials. The logo
   files are not stored in this repository (club crests are the clubs' trademarks).
 
+- **Joker maç** (from week 14): before a Süper Lig week locks, each player votes for one of its matches
+  (`vote_joker`, votes hidden until the lock). The match with the most votes is the week's joker and
+  everyone's points from it count double; on a tie, or with no votes, a match is drawn from the whole
+  week (`_joker` in `schema.sql`, using a secret salt in `meta` so the draw can't be predicted).
+- **Weekly summary:** when every match of a Süper Lig week is over, players with notifications on get
+  their result (rank, points, and the period winner after the second week of a period).
+  `push.sql` says which week is due; the Edge Function works out the points with a copy of the
+  page's scoring (keep the two in step).
+- **Puan Tablosu extras:** a season points chart, season awards (so far) and, in Senin analizin,
+  achievements. **While predicting:** each team's last five results (G/B/M); in Canlı tablo, once a
+  week locks, how the group called each match (Ev / Ber / Dep).
+
 ## Scoring
 
 Each match has pools split equally between the players who got that category right

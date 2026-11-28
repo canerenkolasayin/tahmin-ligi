@@ -94,6 +94,69 @@ a.btn{text-decoration:none;display:inline-block}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;letter-spacing:.05em;text-transform:capitalize;color:var(--muted)}
 .state{font-weight:600}
 .state.open{color:var(--good)} .state.live{color:var(--live)} .state.ft{color:var(--ink)} .state.lock{color:var(--muted)}
+/* A match's top line: date on the left; joker badge/button and status on the right. Every piece is
+   trimmed to its capital height (text-box) and centred, so the texts line up exactly whatever the
+   font's line metrics (iPhone Safari and Chrome place them differently). */
+.meta{align-items:center}
+.meta>span,.metar>.state{text-box:trim-both cap alphabetic;line-height:1}
+.metar{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* Joker maç: the badge, the vote button and the panel above the week's matches.
+   Equal padding around a cap-height-trimmed text puts the label exactly in the middle of its pill. */
+.jk{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:5px;padding:4px 6px;line-height:1;text-box:trim-both cap alphabetic;font-weight:700;font-size:11px;letter-spacing:.03em;text-transform:none;white-space:nowrap;vertical-align:middle}
+.jkv{display:inline-block;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:5px 9px;line-height:1;text-box:trim-both cap alphabetic;font-family:var(--body);font-size:11px;font-weight:600;letter-spacing:.03em;text-transform:none;cursor:pointer;white-space:nowrap}
+.jkv.on{border-color:var(--accent);color:var(--accent)}
+.jkp{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.jkp p{margin:0;font-size:14px}
+.jkh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.jkh b{font-family:var(--display);font-size:17px;line-height:1;text-box:trim-both cap alphabetic}
+/* Team form: last five results, oldest first. */
+.tnw{display:flex;flex-direction:column;gap:3px;min-width:0}
+.team.home .tnw,.qh .tnw{align-items:flex-end}
+.form{display:inline-flex;gap:2px}
+/* The letter is trimmed to its capital height (text-box) and centred with flex, so it sits in the
+   middle of the box whatever the font's line metrics (iPhone Safari and Chrome place them differently). */
+.form i{display:inline-flex;align-items:center;justify-content:center;font:700 9px/1 var(--body);width:14px;height:14px;border-radius:3px;font-style:normal;letter-spacing:0;color:var(--accent-ink)}
+.form i b{display:block;font-weight:700;text-box:trim-both cap alphabetic}
+.form .fG{background:var(--good)} .form .fB{background:var(--muted)} .form .fM{background:var(--live);color:#fff}
+.qrow .form i{width:9px;height:9px;border-radius:2px}
+.qrow .form i b{display:none}
+/* Canlı tablo: how the group predicted a locked match (home win / draw / away win). */
+.trend{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px;white-space:normal}
+/* Season chart */
+.chart{position:relative;touch-action:pan-y;align-self:flex-start;max-width:100%}
+.chart svg{display:block;max-width:100%;height:auto}
+.chart .cg{stroke:var(--line);stroke-width:1}
+.chart .ch{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.chart text{fill:var(--muted);font:500 11px var(--body)}
+.chart .cy{text-anchor:end}
+.chart .cx{text-anchor:middle}
+.chart .cl{fill:var(--ink);font-weight:600;font-size:12px}
+.chart .cl.me{font-weight:700}
+.ctip{display:none;position:absolute;top:0;background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap;z-index:2}
+.ctip div{display:flex;align-items:center;gap:6px}
+.ctip i{width:8px;height:8px;border-radius:2px}
+.ctip span{font-weight:700;margin-left:auto}
+.ctip small{color:var(--muted)}
+.clegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.clegend span{display:inline-flex;align-items:center;gap:6px}
+.clegend span.me{color:var(--ink)}
+.clegend i{width:12px;height:3px;border-radius:2px}
+.clegend b{color:var(--ink)}
+.ctable summary{cursor:pointer;color:var(--accent);font-size:13px}
+.ctable .tablewrap{margin-top:8px}
+/* Season awards */
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.award{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.award small{color:var(--muted);font-size:12px;letter-spacing:.03em}
+.award b{font-family:var(--display);font-size:18px;overflow-wrap:anywhere}
+.award span{font-size:13px;color:var(--muted)}
+/* Achievements */
+.achv h4{margin:12px 0 6px;font-size:13px;color:var(--muted);letter-spacing:.04em}
+.achl{display:flex;flex-wrap:wrap;gap:6px}
+.ach{display:inline-flex;flex-direction:column;border:1px dashed var(--line);border-radius:8px;padding:5px 9px;font-size:13px;font-weight:600;color:var(--muted)}
+.ach small{font-weight:400;font-size:11px}
+.ach.on{flex-direction:row;align-items:center;gap:6px;border:1px solid var(--accent);color:var(--ink)}
+.ach.on b{background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:0 4px;font-size:11px}
 .fixture{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
 .team{font-family:var(--display);font-weight:600;font-size:21px;line-height:1.05;min-width:0;overflow-wrap:anywhere}
 .team.home{text-align:right}
@@ -345,6 +408,7 @@ th.per,td.per{background:color-mix(in srgb,var(--chip) 55%,transparent)}
   .team.home{flex-direction:column-reverse;align-items:flex-end}
   .team .tl{width:24px;height:24px}
   .fixture{gap:4px}
+  .form i{width:11px;height:11px;font-size:8px}
   .digit{width:34px}
   .score{gap:3px}
   /* Champions League rows: logo above the name, like the Süper Lig cards. */
@@ -362,8 +426,8 @@ th.per,td.per{background:color-mix(in srgb,var(--chip) 55%,transparent)}
 <div id="app"></div>
 
 <script>
-/* Supabase project. The publishable key is meant to be public: it can only call the
-   three functions in supabase/schema.sql (get_state, login, save_picks). */
+/* Supabase project. The publishable key is meant to be public: it can only call the page's
+   functions in schema.sql / push.sql (get_state, login, save_picks, change_pin, vote_joker, push_*). */
 const SUPABASE_URL="https://phmvejwbjqhbqzuaomgp.supabase.co";
 const SUPABASE_KEY="sb_publishable_ekb2O_nM_HgDmiOUxEeYBA_srQh1TF8";
 /* Scoring pools. From Süper Lig week 13 on (Champions League matches by date, see weekBucket):
@@ -373,6 +437,8 @@ const POOLS_OLD=[["exact","Tam skor",250],["winner","Kazanan",200],["btts","Kar�
 // Highest pool first; this order is used for columns, tags and the rules panel.
 const POOLS=[["exact","Tam skor",250],["winner","Kazanan",200],["ou","Üst/Alt 2,5",100],["btts","Karşılıklı gol",100]];
 const SHORT={exact:"TS",winner:"K",btts:"KG",ou:"Ü/A"};
+/* Joker maç (see schema.sql): from this Süper Lig week on, each week's joker match counts double. */
+const JOKER_FROM_WEEK=14;
 const TABS=[["predict","Süper Lig Tahmin"],["ucl","Şampiyonlar Ligi Tahmin"],["live","Canlı tablo"],["standings","Puan Tablosu"],["league","Liglerin Puan Tablosu"]];
 
 const S={matches:[],ucl:[],uclTable:[],uclWeek:null,trTeams:new Set(),weekEnds:[],players:[],picks:{},submitted:new Set(),syncedAt:null,skew:0,loaded:false,slow:false,error:false,
@@ -432,15 +498,19 @@ function weekBucket(m){
 const poolsFor=m=>weekBucket(m)>=NEW_RULES_WEEK?POOLS:POOLS_OLD;
 /* Two-week periods: 12–13, 14–15, 16–17, ... */
 const periodOf=w=>w-(w%2);
-/* Each pool is shared equally between the players who got that category right. */
+/* The week's joker match (shown once the week locks); its points count double for everyone. */
+const isJoker=m=>!isUcl(m)&&!!S.jokers&&S.jokers[m.week]===m.id;
+/* Each pool is shared equally between the players who got that category right (doubled on the joker).
+   NOTE: supabase/functions/push-reminders/index.ts has a copy of this scoring for the weekly summary;
+   keep the two in step. */
 function matchPoints(m){
   if(!scored(m))return null;
-  const out={};
+  const out={},mult=isJoker(m)?2:1;
   const entrants=S.players.filter(p=>(S.picks[p.id]||{})[m.id]);
   for(const p of entrants)out[p.id]={total:0,hit:hits(S.picks[p.id][m.id],m.hs,m.as),cats:{}};
   for(const [k,,pool] of poolsFor(m)){
     const winners=entrants.filter(p=>out[p.id].hit[k]);
-    for(const p of winners){const share=pool/winners.length;out[p.id].cats[k]=share;out[p.id].total+=share}
+    for(const p of winners){const share=pool*mult/winners.length;out[p.id].cats[k]=share;out[p.id].total+=share}
   }
   return out}
 const fmtPts=x=>{const r=Math.round(x*10)/10;return Number.isInteger(r)?String(r):r.toFixed(1)};
@@ -557,6 +627,7 @@ async function login(pid,pin){
   if(!r||!r.ok)return false;
   S.me=pid;S.pin=pin;S.drafts={};
   const mine={};(r.picks||[]).forEach(x=>{mine[x.m]={h:x.h,a:x.a}});S.myPicks=mine;mergeMine();
+  S.myJokers={};(r.my_jokers||[]).forEach(x=>{S.myJokers[x.w]=x.m});
   lsSet("session",JSON.stringify({pid,pin}));pushCheck(true);return true}
 
 /* ---------- Maç Öncesi Bildirimler (push reminders; see push.sql and sw.js) ----------
@@ -637,7 +708,7 @@ async function pushOff(){
   lsSet("push","off");if(S.push==="on")S.push="off";
   try{const sub=await pushSub();if(sub)await rpc("push_unsubscribe",{p_endpoint:sub.endpoint})}catch(e){}}
 function mergeMine(){if(S.me&&S.myPicks)S.picks[S.me]={...(S.picks[S.me]||{}),...S.myPicks}}
-function signOut(){S.me=null;S.pin=null;S.myPicks=null;S.drafts={};lsSet("session",null);refresh()}
+function signOut(){S.me=null;S.pin=null;S.myPicks=null;S.myJokers={};S.drafts={};lsSet("session",null);refresh()}
 async function restoreSession(){
   let s=null;try{s=JSON.parse(lsGet("session")||"null")}catch(e){}
   if(!s||!s.pid||!s.pin)return;
@@ -666,11 +737,62 @@ function predictView(ms,wks){
   const dirty=Object.keys(S.drafts).some(id=>open.some(m=>m.id===id));
   return h("div",{style:"display:flex;flex-direction:column;gap:12px"},
     weekNav(wks,list),
+    jokerPanel(list),
     h("div",{class:"list"},list.map(m=>matchRow(m,me))),
     me&&open.length?h("div",{class:"savebar sticky"},
       h("span",{class:"small muted"},`Açık ${open.length} maçın ${open.filter(m=>(S.picks[me]||{})[m.id]).length} tanesi tahmin edildi · haftanın tüm tahminleri ilk maçla (${fmtDate.format(new Date(lockAt(S.week)))}) kilitlenir`),
       h("button",{id:"save",class:"btn primary",disabled:!dirty||S.saving,onclick:savePicks},S.saving?"Kaydediliyor…":"Tahminleri kaydet")):null)
 }
+/* ---------- Joker maç ---------- */
+const shortOf=id=>(playerById(id)||{}).short||id;
+const fixtureText=m=>m?m.home+" – "+m.away:"";
+/* Above the week's matches: how the joker works while voting is open, then the result. */
+function jokerPanel(list){
+  const w=S.week;if(w<JOKER_FROM_WEEK||!list.length)return null;
+  const lockedW=weekLocked(w),me=S.me;
+  if(!lockedW){
+    const voted=[...(S.jokerVoted[w]||new Set())],myVote=me&&S.myJokers?S.myJokers[w]:null;
+    if(me&&myVote&&!voted.includes(me))voted.push(me);
+    return h("section",{class:"jkp"},
+      h("div",{class:"jkh"},h("span",{class:"jk"},"Joker ×2"),h("b",{},"Haftanın joker maçını oyla")),
+      h("p",{},"Bir maçın üstündeki ",h("b",{},"Joker"),"'e dokunarak oy ver. En çok oyu alan maçta herkesin puanı ikiye katlanır; eşitlik olursa ya da kimse oy vermezse haftanın maçlarından biri kurayla seçilir. Oylar hafta kilitlenince açıklanır."),
+      h("p",{class:"muted"},`Oy verenler (${voted.length}/${S.players.length}): `+(voted.length?voted.map(shortOf).join(", "):"henüz kimse")+(myVote?" · Senin oyun: "+fixtureText(list.find(m=>m.id===myVote)):me?" · Henüz oy vermedin":"")))}
+  const jm=list.find(m=>m.id===S.jokers[w]);if(!jm)return null;
+  const votes=S.jokerVotes[w]||{},by={};Object.entries(votes).forEach(([p,mid])=>(by[mid]=by[mid]||[]).push(shortOf(p)));
+  const counts=Object.values(by).map(a=>a.length),top=Math.max(0,...counts),single=counts.filter(c=>c===top).length===1&&top>0;
+  const how=single?`${top} oyla seçildi`:Object.keys(votes).length?"Oylar eşit, kurayla seçildi":"Oy verilmedi, kurayla seçildi";
+  return h("section",{class:"jkp"},
+    h("div",{class:"jkh"},h("span",{class:"jk"},"Joker ×2"),h("b",{},fixtureText(jm))),
+    h("p",{class:"muted"},how+(Object.keys(by).length?" · "+Object.entries(by).map(([mid,ps])=>`${ps.join(", ")}: ${fixtureText(list.find(m=>m.id===mid))}`).join(" · "):"")))}
+/* Vote for (or, tapping it again, withdraw) a match as the week's joker. Saved straight away. */
+async function voteJoker(m){
+  const w=m.week,me=S.me;if(!me||S.jokerBusy||weekLocked(w))return;
+  S.myJokers=S.myJokers||{};const cur=S.myJokers[w]||null,next=cur===m.id?null:m.id;
+  S.myJokers={...S.myJokers,[w]:next};S.jokerBusy=true;render();
+  const back=msg=>{S.myJokers={...S.myJokers,[w]:cur};toast(msg,true)};
+  try{const r=await rpc("vote_joker",{p_player:me,p_pin:S.pin,p_week:w,p_match:next});
+    if(!r||!r.ok)back(r&&r.error==="locked"?"Hafta kilitlendi, joker oyu değiştirilemez.":r&&r.error==="bad_pin"?"PIN artık geçerli değil. Tekrar giriş yap.":"Joker oyu kaydedilemedi.");
+    else{toast(next?"Joker oyun kaydedildi: "+fixtureText(m)+".":"Joker oyun geri alındı.");refresh()}}
+  catch(e){back(errMsg(e))}
+  finally{S.jokerBusy=false;render()}}
+/* In a match's top line: the vote button (open week, signed in) or the joker badge (locked week). */
+function jokerTag(m){
+  if(isUcl(m)||m.week<JOKER_FROM_WEEK)return null;
+  if(isJoker(m))return h("span",{class:"jk",title:"Bu haftanın joker maçı: puanlar ikiye katlanır"},"Joker ×2");
+  if(!S.me||weekLocked(m.week))return null;
+  const on=S.myJokers&&S.myJokers[m.week]===m.id;
+  return h("button",{class:"jkv"+(on?" on":""),"aria-pressed":String(on),title:on?"Joker oyunu geri al":"Bu maça joker oyu ver",onclick:()=>voteJoker(m)},on?"Joker oyun ✓":"Joker")}
+
+/* ---------- Team form ----------
+   The team's last five finished matches before this one (Süper Lig and Champions League),
+   oldest first: G (galibiyet), B (beraberlik), M (mağlubiyet). */
+function formOf(team,before){
+  return [...S.matches,...S.ucl].filter(x=>isFinal(x)&&kick(x)<before&&(x.home===team||x.away===team))
+    .sort((a,b)=>kick(a)-kick(b)).slice(-5).map(x=>{const g=x.home===team?x.hs-x.as:x.as-x.hs;return g>0?"G":g<0?"M":"B"})}
+function formEl(team,before){const f=formOf(team,before);if(!f.length)return null;
+  const word={G:"galibiyet",B:"beraberlik",M:"mağlubiyet"};
+  return h("span",{class:"form",title:"Son "+f.length+" maç (eskiden yeniye)","aria-label":"Son maçlar: "+f.map(r=>word[r]).join(", ")},f.map(r=>h("i",{class:"f"+r,"aria-hidden":"true"},h("b",{},r))))}
+
 function digitIn(id,val,label,onv){
   return h("input",{id,class:"digit",value:val,inputmode:"numeric",maxlength:"2",placeholder:" ","aria-label":label,autocomplete:"off",
     oninput:e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,2);onv(e.target.value)}})}
@@ -702,7 +824,9 @@ function logo(name){
   return make(LOGO_V[id]||"500-dark",true)}
 
 /* A team name with its logo. end=true puts the logo after the name (home side, next to the score). */
-const teamTag=(name,end)=>{const t=h("span",{class:"tn",text:name}),l=logo(name);return end?[t,l]:[l,t]};
+// extra (e.g. the team's form) goes under the name.
+const teamTag=(name,end,extra)=>{let t=h("span",{class:"tn",text:name});if(extra)t=h("span",{class:"tnw"},t,extra);
+  const l=logo(name);return end?[t,l]:[l,t]};
 
 /* Centred "no prediction / no score yet" dash (see .nil). */
 const nil=(cls)=>h("span",{class:"nil"+(cls?" "+cls:""),role:"img","aria-label":"yok"});
@@ -725,8 +849,8 @@ function matchRow(m,me){
     else under.push("Bu maç için tahmin yapmadın")}
   else if(me&&st)under.push(mine?"Tahminin kilitlendi":"Tahmin yapılmadı");
   return h("div",{class:"match"},
-    h("div",{class:"meta"},h("span",{},fmtDate.format(new Date(m.kickoff))),statusChip(m)),
-    h("div",{class:"fixture"},h("div",{class:"team home"},teamTag(m.home,true)),center,h("div",{class:"team"},teamTag(m.away))),
+    h("div",{class:"meta"},h("span",{},fmtDate.format(new Date(m.kickoff))),h("span",{class:"metar"},jokerTag(m),statusChip(m))),
+    h("div",{class:"fixture"},h("div",{class:"team home"},teamTag(m.home,true,formEl(m.home,kick(m)))),center,h("div",{class:"team"},teamTag(m.away,false,formEl(m.away,kick(m))))),
     under.length?h("div",{class:"under"},under):null)
 }
 async function savePicks(){
@@ -772,9 +896,14 @@ function pickTable(list,footLabel){
     const sc=scored(m)?h("td",{class:"sc c"+(isLive(m)?" live":"")},m.hs+" – "+m.as,h("small",{},stTxt)):h("td",{class:"sc c"},h("small",{},stTxt));
     // On small phones the score column is hidden and each team's goals sit next to its name instead.
     const goals=g=>scored(m)?h("i",{class:"g"},String(g)):null;
+    // Once locked: how the group called it (home win / draw / away win).
+    let trend=null;
+    if(lk){const xs=ps.map(p=>(S.picks[p.id]||{})[m.id]).filter(Boolean);
+      if(xs.length){const n=s=>xs.filter(x=>Math.sign(x.h-x.a)===s).length;trend=h("span",{class:"trend"},`Ev ${n(1)} · Ber ${n(0)} · Dep ${n(-1)}`)}}
     return h("tr",{class:hasTR(m)?"trrow":null},
       h("td",{class:"fx l"+(isLive(m)?" live":"")},h("b",{},h("span",{},h("span",{},logo(m.home),m.home),goals(m.hs)),h("span",{class:"vs"}," – "),h("span",{},h("span",{},logo(m.away),m.away),goals(m.as))),
-        h("small",{class:"fxst"},stTxt),h("div",{},fmtDate.format(new Date(m.kickoff)))),
+        isJoker(m)?h("span",{class:"jk",style:"margin:3px 0 0 6px"},"Joker ×2"):null,
+        h("small",{class:"fxst"},stTxt),h("div",{},fmtDate.format(new Date(m.kickoff))),trend),
       sc,
       ps.map(p=>{const x=(S.picks[p.id]||{})[m.id],cls="pk c"+(p.id===S.me?" mine":"");
         if(!lk){const inn=x||S.submitted.has(p.id+"|"+m.id);
@@ -796,7 +925,7 @@ function pickTable(list,footLabel){
    a Champions League match counts in weekBucket(m). Final results only, plus live (provisional)
    points in the week/period columns. */
 function pointsBook(){
-  const book={tot:{},wk:{},per:{},n:{},c:{}};
+  const book={tot:{},wk:{},per:{},n:{},c:{},fwk:{}};  // fwk: final results only, per week
   S.players.forEach(p=>{book.tot[p.id]=0;book.n[p.id]=0;book.c[p.id]={exact:0,winner:0,btts:0,ou:0}});
   for(const m of [...S.matches,...S.ucl.filter(canPredict)]){const pts=matchPoints(m);if(!pts)continue;
     const w=weekBucket(m),pr=periodOf(w);
@@ -804,6 +933,7 @@ function pointsBook(){
       (book.wk[w]=book.wk[w]||{})[pid]=(book.wk[w][pid]||0)+v;
       (book.per[pr]=book.per[pr]||{})[pid]=(book.per[pr][pid]||0)+v;
       if(!isFinal(m))continue;
+      (book.fwk[w]=book.fwk[w]||{})[pid]=(book.fwk[w][pid]||0)+v;
       book.tot[pid]+=v;book.n[pid]++;poolsFor(m).forEach(([k])=>{if(pts[pid].hit[k])book.c[pid][k]++})}}
   return book}
 function standingsView(ms){
@@ -825,9 +955,12 @@ function standingsView(ms){
     h("p",{class:"small muted",style:"margin:0"},`Sıralama ${pr}–${pr+1}. hafta dönemindeki toplam puana göre (puanlar aşağıdaki tabloda). TS, K, Ü/A, KG: sezon boyunca o kategoride kaç kez isabet; Maç: puanlanan maç sayısı. Şampiyonlar Ligi maçları, ardından gelen Süper Lig haftasına sayılır. Dönem seçimi Süper Lig Tahmin sekmesindeki haftayı izler.`),
     insightsView(),
     periodsView(B),
+    seasonChart(B),
+    awardsView(B),
     h("section",{class:"panel"},h("h2",{},"Puanlama"),
       h("p",{class:"small muted",style:"margin:0"},"Her maçta puan havuzları var. Her havuz, o kategoriyi doğru bilen oyuncular arasında eşit bölünür; doğru olup olmadığı tahmin ettiğin skordan hesaplanır. Kimse bilemezse o puanlar kimseye verilmez."),
       h("div",{class:"rules"},POOLS.map(([k,l,pool])=>h("div",{class:"rule"},h("b",{},String(pool)),h("span",{},l+{exact:" (iki takımın golü de doğru)",winner:" (ev sahibi, deplasman veya beraberlik)",btts:" (var ya da yok doğru)",ou:" (toplam gol 3+ ya da 0–2 doğru)"}[k])))),
+      h("p",{class:"small muted",style:"margin:0"},h("span",{class:"jk"},"Joker ×2")," ",`${JOKER_FROM_WEEK}. haftadan itibaren her hafta bir joker maç var: oyuncular hafta kilitlenmeden önce bir maça oy verir, en çok oyu alan maçta herkesin puanı ikiye katlanır. Eşitlikte ya da hiç oy yoksa haftanın maçlarından biri kurayla seçilir.`),
       h("p",{class:"small muted",style:"margin:0"},`Bu puanlama ${NEW_RULES_WEEK}. haftadan itibaren geçerli (Şampiyonlar Ligi'nde 12. hafta bittikten sonraki maçlar). 1–12. haftalarda Karşılıklı gol 150 puandı ve Üst/Alt yoktu. Örnek: iki oyuncu tam skoru bilirse o havuzdan 125'er puan alır. Bu sezon şu ana kadar ${fin.length} maç tamamlandı. Puanlar eşitse tam skor sayısı fazla olan öne geçer.`)))
 }
 /* Player insights from every finished match a player predicted (Süper Lig and Champions League):
@@ -876,7 +1009,8 @@ function insightsView(){
         strong?row(strongLabel,strong.l,`${pct(strong.r)} isabet · grup ortalaması ${pct(group[strong.k])}`):null,
         row("Favori skor",fav[0],`${fav[1]} kez tahmin etti`),
         lucky&&lucky[1]>0?row("Şanslı takımı",lucky[0],`maçlarından ${fmtPts(lucky[1])} puan`):null,
-        row("Puan aldığı maç",pct(scoredN/n),`${n} maçın ${scoredN} tanesinde`)))};
+        row("Puan aldığı maç",pct(scoredN/n),`${n} maçın ${scoredN} tanesinde`)),
+      achievementsEl(pointsBook()))};
   const mine=data.find(d=>d.p.id===S.me);
   return h("section",{class:"panel"},h("h2",{},"Senin analizin"),
     h("div",{class:"ins one"},card(mine)),
@@ -898,6 +1032,122 @@ function periodsView(B){
           [pr,pr+1].map(w=>h("tr",{class:"wk"},h("td",{class:"l"},`${w}. Hafta`),cells(B.wk[w]||{},null))),
           h("tr",{class:"sum"},h("td",{class:"l"},"Toplam",live?h("small",{class:"muted"},"Devam Ediyor"):null),cells(v,best)))}))),
     h("p",{class:"small muted",style:"margin:0"},"Camgöbeği kutudaki rakam o dönemin birincisi. Devam eden dönemlerde canlı maçların puanları da gösterilir."))}
+
+/* ---------- Season stats: chart, achievements, awards ---------- */
+// One colour per player, in player order. Checked with the dataviz palette validator on the navy
+// surface (#0a0a55): colour-blind and normal-vision separation pass, all >= 3:1 contrast. They stay
+// clear of the app's cyan status colour; the legend and line-end labels name every line too.
+const SERIES=["#5ec8ff","#ff8a3d","#ff7ab8","#c6ff4a"];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtBig=fmtPts;  // same number style as the rest of the app (1208.3)
+/* Süper Lig weeks whose matches are all over. */
+const doneWeeks=()=>weeksOf(S.matches).filter(w=>S.matches.filter(m=>m.week===w).every(m=>m.state==="post"));
+/* Per-player season facts from finished matches (used by achievements and awards). */
+function seasonStats(B){
+  const fin=[...S.matches,...S.ucl.filter(canPredict)].filter(isFinal).sort((a,b)=>kick(a)-kick(b));
+  const st={};S.players.forEach(p=>st[p.id]={exact:0,draws:0,sole:0,joker:0,jokerExact:0,streak:0,cur:0,weekExact:{},perfect:0,triple:0,weeksWon:0,periodsWon:0,bestWeek:null});
+  for(const m of fin){
+    const pts=matchPoints(m)||{},ent=Object.keys(pts),winHit=ent.filter(id=>pts[id].hit.winner),w=weekBucket(m);
+    for(const p of S.players){const r=pts[p.id],s=st[p.id];
+      if(!r){s.cur=0;continue}
+      s.cur=r.total>0?s.cur+1:0;s.streak=Math.max(s.streak,s.cur);
+      if(r.hit.exact){s.exact++;s.weekExact[w]=(s.weekExact[w]||0)+1}
+      if(m.hs===m.as&&r.hit.winner)s.draws++;
+      if(ent.length>=2&&winHit.length===1&&winHit[0]===p.id)s.sole++;
+      if(isJoker(m)){s.joker+=r.total;if(r.hit.exact)s.jokerExact++}}}
+  const done=doneWeeks();
+  for(const p of S.players){const s=st[p.id];
+    s.triple=Object.values(s.weekExact).filter(n=>n>=3).length;
+    // Perfect week: predicted every played Süper Lig match of a finished week and scored in each.
+    s.perfect=done.filter(w=>{const ms=S.matches.filter(m=>m.week===w&&isFinal(m));
+      return ms.length>=5&&ms.every(m=>{const r=(matchPoints(m)||{})[p.id];return r&&r.total>0})}).length;
+    done.forEach(w=>{const v=(B.fwk[w]||{})[p.id]||0;if(!s.bestWeek||v>s.bestWeek.v)s.bestWeek={w,v}})}
+  // Weeks and two-week periods won (ties count for everyone tied).
+  done.forEach(w=>{const row=B.fwk[w]||{},top=Math.max(0,...S.players.map(p=>row[p.id]||0));
+    if(top>0)S.players.forEach(p=>{if((row[p.id]||0)===top)st[p.id].weeksWon++})});
+  const periods=[...new Set(done.map(periodOf))].filter(pr=>pr>=12&&done.includes(pr)&&done.includes(pr+1));
+  const perTot=pr=>Object.fromEntries(S.players.map(p=>[p.id,((B.fwk[pr]||{})[p.id]||0)+((B.fwk[pr+1]||{})[p.id]||0)]));
+  periods.forEach(pr=>{const t=perTot(pr),top=Math.max(0,...Object.values(t));if(top>0)S.players.forEach(p=>{if(t[p.id]===top)st[p.id].periodsWon++})});
+  return {st,periods,perTot}}
+
+/* Total points over the season, one line per player (final results only). Hover or tap shows a week. */
+let chartW=0;
+function seasonChart(B){
+  const weeks=weeksOf(S.matches).filter(w=>B.fwk[w]);if(weeks.length<2)return null;
+  const xs=[];for(let w=weeks[0];w<=weeks[weeks.length-1];w++)xs.push(w);
+  const ps=S.players,cum={};ps.forEach(p=>{let s=0;cum[p.id]=xs.map(w=>s+=((B.fwk[w]||{})[p.id]||0))});
+  const W=chartW=Math.max(280,Math.min(820,(window.innerWidth||800)-(window.innerWidth<=600?58:96))),small=W<480;
+  const H=small?210:250,pl=small?36:44,pr=small?58:78,pt=10,pb=24,iw=W-pl-pr,ih=H-pt-pb;
+  const maxV=Math.max(1,...ps.map(p=>cum[p.id][xs.length-1]));
+  const raw=maxV/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(k=>k*mag).find(s=>s>=raw),top=step*Math.ceil(maxV/step);
+  const X=i=>pl+i*iw/(xs.length-1),Y=v=>pt+ih*(1-v/top);
+  const every=Math.ceil(xs.length/(small?6:11));
+  let svg=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sezon boyunca toplam puan grafiği">`;
+  for(let v=0;v<=top+1e-9;v+=step)svg+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" class="cg"/><text x="${pl-6}" y="${Y(v)+4}" class="cy">${esc(fmtBig(v))}</text>`;
+  xs.forEach((w,i)=>{if(i%every===0||i===xs.length-1)svg+=`<text x="${X(i)}" y="${H-6}" class="cx">${w}</text>`});
+  const ends=[];
+  ps.forEach((p,k)=>{const c=SERIES[k%SERIES.length],me=p.id===S.me;
+    svg+=`<path d="${cum[p.id].map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)).join("")}" fill="none" stroke="${c}" stroke-width="${me?3:2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const v=cum[p.id][xs.length-1];svg+=`<circle cx="${X(xs.length-1)}" cy="${Y(v)}" r="4" fill="${c}" stroke="#0a0a55" stroke-width="2"/>`;
+    ends.push({p,y:Y(v),c})});
+  // Line-end name labels, nudged apart so they never overlap.
+  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)ends[i].y=Math.max(ends[i].y,ends[i-1].y+13);
+  const over=ends.length?ends[ends.length-1].y-(pt+ih):0;if(over>0)ends.forEach(e=>e.y-=over);
+  ends.forEach(e=>svg+=`<text x="${X(xs.length-1)+8}" y="${e.y+4}" class="cl${e.p.id===S.me?" me":""}">${esc(e.p.short)}</text>`);
+  svg+=`<line id="chx" x1="0" x2="0" y1="${pt}" y2="${pt+ih}" class="ch" style="display:none"/></svg>`;
+  const box=h("div",{class:"chart"});box.innerHTML=svg;
+  const tip=h("div",{class:"ctip",role:"status"});box.append(tip);
+  const show=e=>{const r=box.getBoundingClientRect(),x=e.clientX-r.left,i=Math.max(0,Math.min(xs.length-1,Math.round((x-pl)/(iw/(xs.length-1)))));
+    const line=box.querySelector("#chx");line.setAttribute("x1",X(i));line.setAttribute("x2",X(i));line.style.display="";
+    const rows=ps.map((p,k)=>({p,k,v:cum[p.id][i],wv:(B.fwk[xs[i]]||{})[p.id]||0})).sort((a,b)=>b.v-a.v);
+    tip.innerHTML=`<b>${xs[i]}. hafta${doneWeeks().includes(xs[i])?" sonu":" (devam ediyor)"}</b>`+rows.map(o=>`<div><i style="background:${SERIES[o.k%SERIES.length]}"></i>${esc(o.p.short)} <span>${esc(fmtBig(o.v))}</span> <small>+${esc(fmtBig(o.wv))}</small></div>`).join("");
+    tip.style.display="block";const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,X(i)+10),W-tw)+"px";if(X(i)+10+tw>W)tip.style.left=Math.max(0,X(i)-tw-10)+"px"};
+  box.addEventListener("pointermove",show);box.addEventListener("pointerdown",show);
+  box.addEventListener("pointerleave",()=>{tip.style.display="none";const l=box.querySelector("#chx");if(l)l.style.display="none"});
+  const legend=h("div",{class:"clegend"},ps.map((p,k)=>h("span",{class:p.id===S.me?"me":null},h("i",{style:`background:${SERIES[k%SERIES.length]}`}),p.short,h("b",{},fmtBig(cum[p.id][xs.length-1])))));
+  // Table view of the same numbers (for screen readers and exact values).
+  const table=h("details",{class:"ctable"},h("summary",{},"Tablo olarak göster"),
+    h("div",{class:"tablewrap"},h("table",{class:"periods"},h("thead",{},h("tr",{},h("th",{class:"l"},"Hafta"),ps.map(p=>h("th",{text:p.short})))),
+      h("tbody",{},xs.slice().reverse().map((w,j)=>{const i=xs.length-1-j;return h("tr",{},h("td",{class:"l"},w+". hafta"),ps.map(p=>h("td",{},fmtBig(cum[p.id][i]))))})))));
+  return h("section",{class:"panel"},h("h2",{},"Sezon boyunca puan"),legend,box,
+    h("p",{class:"small muted",style:"margin:0"},"Sezon başından toplam puan, her haftanın sonunda (yalnızca biten maçlar). Bir hafta için üzerine gel ya da dokun."),table)}
+window.addEventListener("resize",()=>{clearTimeout(window.__rz);window.__rz=setTimeout(()=>{if(S.tab==="standings"&&Math.abs((window.innerWidth||0)-chartW)>40)render()},200)});
+
+/* Season awards so far (they become the end-of-season awards in May). */
+function awardsView(B){
+  const fin=[...S.matches,...S.ucl.filter(canPredict)].filter(isFinal);if(!fin.length)return null;
+  const {st,periods,perTot}=seasonStats(B),ps=S.players;
+  const lead=(val,fmt,cond=v=>v>0)=>{const top=Math.max(...ps.map(p=>val(p)));if(!cond(top))return null;
+    return {who:ps.filter(p=>val(p)===top).map(p=>p.short).join(", "),v:fmt(top)}};
+  let bw=null;ps.forEach(p=>{const b=st[p.id].bestWeek;if(b&&b.v>0&&(!bw||b.v>bw.v))bw={...b,who:p.short}});
+  let bp=null;periods.forEach(pr=>{const t=perTot(pr);ps.forEach(p=>{if(!bp||t[p.id]>bp.v)bp={pr,v:t[p.id],who:p.short}})});
+  const items=[
+    ["Sezon lideri",lead(p=>B.tot[p.id],x=>fmtBig(x)+" puan")],
+    ["En iyi hafta",bw&&{who:bw.who,v:`${fmtBig(bw.v)} puan · ${bw.w}. hafta`}],
+    ["En iyi dönem",bp&&bp.v>0&&{who:bp.who,v:`${fmtBig(bp.v)} puan · ${bp.pr}–${bp.pr+1}. hafta`}],
+    ["Haftanın birincisi",lead(p=>st[p.id].weeksWon,x=>x+" hafta")],
+    ["Tam skor kralı",lead(p=>st[p.id].exact,x=>x+" tam skor")],
+    ["Beraberlik ustası",lead(p=>st[p.id].draws,x=>x+" beraberliği bildi")],
+    ["En uzun seri",lead(p=>st[p.id].streak,x=>"art arda "+x+" maçta puan")],
+    ["Sürpriz avcısı",lead(p=>st[p.id].sole,x=>x+" sonucu tek başına bildi")],
+    ["Joker kralı",lead(p=>st[p.id].joker,x=>fmtBig(x)+" joker puanı")]].filter(x=>x[1]);
+  return h("section",{class:"panel"},h("h2",{},"Sezon ödülleri"),
+    h("div",{class:"awards"},items.map(([t,o])=>h("div",{class:"award"},h("small",{},t),h("b",{},o.who),h("span",{},o.v)))),
+    h("p",{class:"small muted",style:"margin:0"},"Şu ana kadarki durum; sezon bitince kesinleşir. Biten maçlara göre hesaplanır, eşitlikte iki isim birden yazılır."))}
+
+/* Achievements for the signed-in player (shown in Senin analizin). */
+function achievementsEl(B){
+  const s=seasonStats(B).st[S.me];if(!s)return null;
+  const list=[
+    ["Kusursuz hafta",s.perfect,"Bir haftanın her maçında puan al"],
+    ["Üçleme",s.triple,"Bir haftada 3 tam skor"],
+    ["Haftanın birincisi",s.weeksWon,"Bir haftayı birinci bitir"],
+    ["Dönem şampiyonu",s.periodsWon,"İki haftalık bir dönemi kazan"],
+    ["Sürpriz avcısı",s.sole,"Bir maçın sonucunu tek başına bil"],
+    ["Joker vuruşu",s.jokerExact,"Joker maçta tam skoru bil"],
+    ["Seri ustası",s.streak>=8?1:0,`Art arda 8 maçta puan al (en iyi serin: ${s.streak})`]];
+  return h("div",{class:"achv"},h("h4",{},"Başarılar"),
+    h("div",{class:"achl"},list.map(([t,n,how])=>h("span",{class:"ach"+(n?" on":""),title:how},t,n>1?h("b",{},"×"+n):null,n?null:h("small",{},how)))))}
 
 /* ---------- Champions League ----------
    Turkish teams' matches are predicted like Süper Lig matches (same scoring, same Puan Tablosu);
@@ -933,7 +1183,7 @@ function quickRow(m){
     mid=h("div",{class:"qscore"},h("span",{class:"qbox ghost"},nil()),h("span",{class:"sep"},":"),h("span",{class:"qbox ghost"},nil()));
   }
   return h("div",{class:"qrow"+(changed?" changed":"")+(hasTR(m)?" tr":"")},
-    h("span",{class:"qh"},teamTag(m.home,true)),mid,h("span",{class:"qa"},teamTag(m.away)),
+    h("span",{class:"qh"},teamTag(m.home,true,formEl(m.home,kick(m)))),mid,h("span",{class:"qa"},teamTag(m.away,false,formEl(m.away,kick(m)))),
     h("span",{class:"qok","aria-label":mine?"Kayıtlı":"Tahmin yok"},mine&&!changed?"✓":""))}
 function quickIn(id,val,label,onv){
   return h("input",{id,class:"qbox",value:val,inputmode:"numeric",pattern:"[0-9]*",maxlength:"2",placeholder:" ","aria-label":label,autocomplete:"off",enterkeyhint:"next",
@@ -1111,6 +1361,11 @@ function applyState(st,cached){
     S.weekEnds=weeksOf(S.matches).map(w=>({w,end:Math.max(...S.matches.filter(m=>m.week===w).map(kick))}));
     S.uclTable=Array.isArray(st.ucl_table)?st.ucl_table:[];
     S.teamIds=st.team_ids&&typeof st.team_ids==="object"?st.team_ids:{};
+    // Joker: week -> joker match id (locked weeks), week -> {player: voted match} (locked weeks),
+    // week -> Set of players who have voted (open weeks; what they voted stays hidden).
+    S.jokers={};(st.jokers||[]).forEach(x=>{S.jokers[x.w]=x.m});
+    S.jokerVotes={};(st.joker_votes||[]).forEach(x=>{(S.jokerVotes[x.w]=S.jokerVotes[x.w]||{})[x.p]=x.m});
+    S.jokerVoted={};(st.joker_voted||[]).forEach(x=>{(S.jokerVoted[x.w]=S.jokerVoted[x.w]||new Set()).add(x.p)});
     const picks={};(st.picks||[]).forEach(x=>{(picks[x.p]=picks[x.p]||{})[x.m]={h:x.h,a:x.a}});S.picks=picks;mergeMine();
     S.submitted=new Set((st.submitted||[]).map(x=>x.p+"|"+x.m));
     S.syncedAt=st.synced_at;S.loaded=true;

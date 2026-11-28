@@ -4,7 +4,8 @@
 -- Security model:
 --   * Every table has row-level security on and no grants to the public (anon) role,
 --     so the web page cannot read or write any table directly.
---   * The page only calls four functions: get_state, login, save_picks and change_pin.
+--   * The page only calls get_state, login, save_picks, change_pin and vote_joker
+--     (plus push_subscribe / push_unsubscribe from push.sql).
 --   * PINs are stored as bcrypt hashes and checked inside the database.
 --   * A week locks when its first match kicks off: from then on no prediction for any
 --     match of that week can be saved, and everyone's predictions for it are returned.
@@ -141,6 +142,75 @@ as $$
 $$;
 revoke all on function public._match_locked(text, int, timestamptz) from public, anon, authenticated;
 
+-- ---------- Joker maç (from Süper Lig week 14) ----------
+-- Before a week locks, each player votes for one of its matches. At the lock the match with the
+-- most votes becomes the week's joker, and everyone's points from it count double. If there is no
+-- single winner (a tie, or no votes) a match is drawn from the whole week. The draw uses a secret
+-- salt the page cannot read, so nobody can work out a tie's result in advance; it is fixed once the
+-- week locks because votes can no longer change. Votes stay hidden until the lock.
+create table if not exists public.joker_votes (
+  player_id   text not null references public.players(id) on delete cascade,
+  week        int  not null,
+  match_id    text not null references public.matches(id) on delete cascade,
+  updated_at  timestamptz not null default now(),
+  primary key (player_id, week)
+);
+alter table public.joker_votes enable row level security;
+revoke all on public.joker_votes from anon, authenticated;
+insert into public.meta (key, value) values ('joker_salt', encode(extensions.gen_random_bytes(16), 'hex'))
+on conflict (key) do nothing;
+
+-- The joker match of a locked week (null before the lock, or before week 14).
+create or replace function public._joker(p_week int)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with v as (
+    select jv.match_id, count(*) as n
+      from joker_votes jv join matches m on m.id = jv.match_id
+     where jv.week = p_week and m.comp = 'tsl' and m.week = p_week and m.predictable
+     group by jv.match_id
+  ), top as (select match_id from v where n = (select max(n) from v))
+  select case when (select count(*) from top) = 1 then (select match_id from top)
+              else (select id from matches
+                     where comp = 'tsl' and week = p_week and predictable
+                     order by md5(p_week || ':' || id || ':' || coalesce((select value from meta where key = 'joker_salt'), ''))
+                     limit 1) end
+   where p_week >= 14 and _week_locked('tsl', p_week);
+$$;
+revoke all on function public._joker(int) from public, anon, authenticated;
+
+-- Votes for (or clears, with p_match null) this player's joker match of an open week.
+create or replace function public.vote_joker(p_player text, p_pin text, p_week int, p_match text)
+returns json
+language plpgsql
+volatile
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not _verify_pin(p_player, p_pin) then
+    return json_build_object('ok', false, 'error', 'bad_pin');
+  end if;
+  if p_week is null or p_week < 14 or _week_locked('tsl', p_week) then
+    return json_build_object('ok', false, 'error', 'locked');
+  end if;
+  if p_match is null then
+    delete from joker_votes where player_id = p_player and week = p_week;
+    return json_build_object('ok', true);
+  end if;
+  if not exists (select 1 from matches where id = p_match and comp = 'tsl' and week = p_week and predictable) then
+    return json_build_object('ok', false, 'error', 'bad_input');
+  end if;
+  insert into joker_votes (player_id, week, match_id, updated_at) values (p_player, p_week, p_match, now())
+  on conflict (player_id, week) do update set match_id = excluded.match_id, updated_at = now();
+  return json_build_object('ok', true);
+end
+$$;
+
 -- ---------- public functions ----------
 -- Everything the page shows. Other players' scores are only included once the week
 -- is locked; before that the page only learns that a prediction exists.
@@ -166,6 +236,16 @@ as $$
                  where not _match_locked(m.comp, m.week, m.kickoff)),
     'ucl_table', (select value::json from meta where key = 'ucl_standings'),
     'team_ids',  (select value::json from meta where key = 'team_ids'),   -- for team logos
+    -- Joker: the joker match of every locked week, everyone's votes once a week is locked, and
+    -- for open weeks only who has voted (not for what).
+    'jokers',    (select coalesce(json_agg(json_build_object('w', w, 'm', j)), '[]'::json)
+                    from (select w, _joker(w) as j
+                            from (select distinct week as w from matches where comp = 'tsl' and week >= 14) x) y
+                   where j is not null),
+    'joker_votes', (select coalesce(json_agg(json_build_object('p', player_id, 'w', week, 'm', match_id)), '[]'::json)
+                      from joker_votes where _week_locked('tsl', week)),
+    'joker_voted', (select coalesce(json_agg(json_build_object('p', player_id, 'w', week)), '[]'::json)
+                      from joker_votes where not _week_locked('tsl', week)),
     'synced_at', (select value from meta where key = 'synced_at'),
     'now', now()
   );
@@ -186,7 +266,10 @@ begin
   return json_build_object(
     'ok', true,
     'picks', (select coalesce(json_agg(json_build_object('m', match_id, 'h', h, 'a', a)), '[]'::json)
-                from picks where player_id = p_player)
+                from picks where player_id = p_player),
+    -- this player's own joker votes, including open weeks
+    'my_jokers', (select coalesce(json_agg(json_build_object('w', week, 'm', match_id)), '[]'::json)
+                    from joker_votes where player_id = p_player)
   );
 end
 $$;
@@ -265,5 +348,7 @@ revoke all on function public.save_picks(text, text, jsonb) from public;
 grant execute on function public.get_state() to anon, authenticated;
 grant execute on function public.login(text, text) to anon, authenticated;
 grant execute on function public.save_picks(text, text, jsonb) to anon, authenticated;
+revoke all on function public.vote_joker(text, text, int, text) from public;
+grant execute on function public.vote_joker(text, text, int, text) to anon, authenticated;
 revoke all on function public.change_pin(text, text, text) from public;
 grant execute on function public.change_pin(text, text, text) to anon, authenticated;

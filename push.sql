@@ -212,7 +212,62 @@ as $$
   delete from push_subs where endpoint = any (p_endpoints);
 $$;
 
--- Supabase Cron: every 5 minutes. Calls the Edge Function only when a reminder is due.
+-- ---------- Weekly summary ----------
+-- When every match of a Süper Lig week is over, each player with notifications on gets their result
+-- ("13. hafta bitti · Birinci Mert (1250). Sen 2. oldun, 980 puan."). The Edge Function works out
+-- the points (same scoring as the page); this only says which week is due, once.
+create table if not exists public.push_summaries (
+  week  int primary key,
+  at    timestamptz not null default now()
+);
+alter table public.push_summaries enable row level security;
+revoke all on public.push_summaries from anon, authenticated;
+-- Weeks that were already over when this was set up get no summary.
+insert into public.push_summaries (week)
+select week from public.matches where comp = 'tsl' group by week having bool_and(state = 'post')
+on conflict do nothing;
+
+-- The earliest finished week (all its matches over, the last one within 3 days) without a summary yet.
+create or replace function public._summary_due()
+returns int
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select min(week) from (
+    select week from matches where comp = 'tsl'
+     group by week having bool_and(state = 'post') and max(kickoff) > now() - interval '3 days') w
+   where week not in (select week from push_summaries)
+     and exists (select 1 from push_subs);
+$$;
+revoke all on function public._summary_due() from public, anon, authenticated;
+
+-- Called by the Edge Function: marks the due week as summarised and returns it with every phone.
+create or replace function public.push_summary_claim()
+returns json
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare w int;
+begin
+  w := _summary_due();
+  if w is null then return null; end if;
+  insert into push_summaries (week) values (w) on conflict do nothing;
+  if not found then return null; end if;   -- another run got it first
+  return json_build_object('week', w, 'subs',
+    (select coalesce(json_agg(json_build_object('player', player_id, 'endpoint', endpoint, 'p256dh', p256dh, 'auth', auth)), '[]'::json)
+       from push_subs));
+end
+$$;
+revoke all on function public.push_summary_claim() from public, anon, authenticated;
+grant execute on function public.push_summary_claim() to service_role;
+-- The Edge Function reads the same data as the page to work out the points.
+grant execute on function public.get_state() to service_role;
+
+-- Supabase Cron: every 5 minutes. Calls the Edge Function only when a reminder or summary is due.
 create or replace function public.push_tick()
 returns void
 language plpgsql
@@ -222,7 +277,8 @@ as $$
 begin
   delete from push_sent where at < now() - interval '60 days';
   delete from push_outbox where created_at < now() - interval '1 day';
-  if exists (select 1 from push_outbox) or exists (select 1 from _push_due() where missing > 0) then
+  if exists (select 1 from push_outbox) or exists (select 1 from _push_due() where missing > 0)
+     or _summary_due() is not null then
     perform net.http_post(
       -- The Edge Function is named "push-reminders" in the dashboard, but Supabase gave it the
       -- address "quick-processor" (shown on its Overview page).
