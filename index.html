@@ -546,13 +546,22 @@ function render(){
   if(fid){const el=document.getElementById(fid);if(el&&el!==document.activeElement){el.focus();try{sel&&el.setSelectionRange(sel[0],sel[1])}catch(e){}}}
   updateBadge();
 }
-/* Home-screen icon badge: how many open matches in the next 7 days you haven't predicted yet
-   (saved predictions only). Shown only while Maç Öncesi Bildirimler is on; cleared otherwise. */
+/* Home-screen icon badge: how many matches you haven't predicted (saved predictions only) in the
+   group that locks next: a Süper Lig week, or a Champions League day, whichever locks first. So the
+   number only changes when you save a prediction or that group locks and the next one takes over
+   (the same group the pre-match reminder is about). Shown only while Maç Öncesi Bildirimler is on,
+   and not while a round is being played: it appears once every locked match is over (e.g. the
+   Monday night a Süper Lig week ends), so it never nags about the next round mid-week. */
+const roundInProgress=()=>[...S.matches,...S.ucl].some(m=>canPredict(m)&&groupLocked(m)&&m.state!=="post");
+function nextLockGroup(){
+  const open=[...S.matches,...S.ucl].filter(m=>canPredict(m)&&!groupLocked(m)&&!locked(m));
+  if(!open.length)return [];
+  const first=open.reduce((a,b)=>groupLockAt(b)<groupLockAt(a)?b:a);
+  return groupOf(first).filter(m=>!locked(m))}
 function updateBadge(){
   if(!("setAppBadge" in navigator)||!S.loaded)return;
   let n=0;
-  if(S.me&&S.push==="on"){const until=now()+7*864e5;
-    n=[...S.matches,...S.ucl].filter(m=>canPredict(m)&&!locked(m)&&kick(m)<until&&!myPick(m)).length}
+  if(S.me&&S.push==="on"&&!roundInProgress())n=nextLockGroup().filter(m=>!myPick(m)).length;
   if(n===updateBadge.last)return;updateBadge.last=n;
   try{(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}catch(e){}}
 function go(tab){S.tab=tab;if(location.hash!=="#"+tab)location.hash=tab;render()}
