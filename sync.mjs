@@ -149,9 +149,13 @@ const sameTeam = (a, b) => {
 };
 
 // Injuries and suspensions: Bzzoiro lists "unavailable players" per match. For every team with a
-// match in the next 8 days we keep the list from its next match. Refreshed at most once an hour.
+// match in the next 8 days we keep the list from its next match. Refreshed at most once an hour,
+// but on every run (every 10 minutes) while a match kicks off within 2 hours, so the official XI
+// (published about an hour before kickoff, lineup_status "confirmed") replaces the prediction quickly.
 const BZ_KEY = process.env.BZZOIRO_KEY;
-if (BZ_KEY && (await olderThan("unavailable_at", 50))) {
+const kickoffSoon = [...tsl, ...uclMatches].some((m) => m.state === "pre"
+  && Date.parse(m.kickoff) - Date.now() < 2 * 3600e3 && Date.parse(m.kickoff) > Date.now() - 15 * 60e3);
+if (BZ_KEY && (await olderThan("unavailable_at", kickoffSoon ? 8 : 50))) {
   try {
     const bz = async (path) => {
       const r = await fetch(`https://sports.bzzoiro.com/api/v2${path}`, { headers: { Authorization: `Token ${BZ_KEY}` } });
@@ -167,9 +171,11 @@ if (BZ_KEY && (await olderThan("unavailable_at", 50))) {
     }
     // Our upcoming matches (from this run's fixtures), earliest first.
     const ourAll = [...tsl, ...uclMatches];
-    const upcoming = ourAll.filter((m) => m.state === "pre" && Date.parse(m.kickoff) > Date.now() - 3 * 3600e3)
+    // Includes a match being played now, so its confirmed XI stays on the team page until the final whistle.
+    const upcoming = ourAll.filter((m) => m.state !== "post" && Date.parse(m.kickoff) > Date.now() - 3 * 3600e3)
       .sort((a, b) => a.kickoff.localeCompare(b.kickoff));
     const out = {};
+    const lineups = {}; // team -> predicted (or confirmed) XI for its next match, for the team page's pitch
     for (const m of upcoming) {
       if (out[m.home] && out[m.away]) continue; // both teams already have their next match
       const e = events.find((x) => Math.abs(Date.parse(x.event_date) - Date.parse(m.kickoff)) <= 15 * 60e3
@@ -180,10 +186,18 @@ if (BZ_KEY && (await olderThan("unavailable_at", 50))) {
       const pack = (list) => (list || []).map((p) => ({ n: p.name, k: p.short_name, s: p.status, r: p.reason }));
       for (const [team, side] of [[m.home, "home"], [m.away, "away"]]) {
         if (!out[team]) out[team] = { m: m.id, at: l.updated_at || now, p: pack(u[side]) };
+        const x = l.lineups?.[side];
+        if (!lineups[team] && x?.players?.length === 11) {
+          const pl = (p) => ({ n: p.name, k: p.short_name, no: p.jersey_number ?? null, pos: p.position || "", ...(p.captain ? { cap: true } : {}) });
+          lineups[team] = { m: m.id, st: l.lineup_status || "predicted", f: x.formation || "", c: x.confidence ?? null,
+            x: x.players.map(pl), b: (x.substitutes || []).map(pl) };
+        }
       }
     }
     if (DRY_RUN) console.log("[dry run] unavailable:", JSON.stringify(out).slice(0, 600));
-    else await upsert("meta", [{ key: "unavailable", value: JSON.stringify(out) }, { key: "unavailable_at", value: now }]);
+    else await upsert("meta", [{ key: "unavailable", value: JSON.stringify(out) }, { key: "unavailable_at", value: now },
+      { key: "lineups", value: JSON.stringify(lineups) }]);
+    console.log(`Lineups: ${Object.keys(lineups).length} teams.`);
     console.log(`Injuries: ${Object.keys(out).length} teams (${Object.values(out).reduce((n, t) => n + t.p.length, 0)} players) from ${events.length} Bzzoiro matches.`);
   } catch (err) {
     console.warn(`Injury sync skipped: ${err.message}`);

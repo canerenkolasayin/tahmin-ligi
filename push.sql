@@ -5,10 +5,10 @@
 -- How it works:
 --   * A player turns notifications on in the app; the phone's push address is saved in push_subs
 --     (push_subscribe, checked with the player's PIN). Turning them off deletes it (push_unsubscribe).
---   * Supabase Cron runs push_tick() every 5 minutes. When a Süper Lig week or a Champions League
---     day locks within the next 2 hours, and a player with notifications on still has matches in it
---     without a prediction, push_tick() calls the Edge Function "push-reminders", which sends the
---     notification. Each player gets at most one reminder per week / Champions League day.
+--   * Supabase Cron runs push_tick() every 5 minutes. When a match day (Süper Lig or Champions
+--     League) locks within the next 2 hours, and a player with notifications on still has matches
+--     on it without a prediction, push_tick() calls the Edge Function "push-reminders", which sends
+--     the notification. Each player gets at most one reminder per match day.
 
 create extension if not exists pg_net;
 create extension if not exists pg_cron;
@@ -94,7 +94,8 @@ as $$
 $$;
 
 -- ---------- internal ----------
--- Reminders due now: every lock group (Süper Lig week / Champions League Istanbul day) whose first
+-- Reminders due now: every lock group (one Istanbul match day of a Süper Lig week, or of the
+-- Champions League) whose first
 -- predicted kickoff is within the next 2 hours, for every player with notifications on who has not
 -- had this reminder yet, with the number of that group's matches the player has not predicted.
 create or replace function public._push_due()
@@ -107,7 +108,7 @@ as $$
   with g as (
     select m.id, m.comp, m.week, m.kickoff, m.state,
            case when m.comp = 'ucl' then 'ucl:' || ((m.kickoff at time zone 'Europe/Istanbul')::date)::text
-                else 'tsl:' || m.week end as gkey
+                else 'tsl:' || m.week || ':' || ((m.kickoff at time zone 'Europe/Istanbul')::date)::text end as gkey
       from matches m
      where m.predictable and m.comp in ('tsl', 'ucl')
   ), locks as (
@@ -161,7 +162,7 @@ as $$
              'tag', o.tag, 'url', o.url, 'title', o.title, 'body', o.body, 'badge', o.badge) as m
       from outbox o
     union all
-    -- "Tahmin zamanı / 14. hafta 2 saat sonra kilitleniyor, 3 maçın eksik."
+    -- "Tahmin zamanı / 14. haftanın bugünkü maçları 2 saat sonra kilitleniyor, 3 maçın eksik."
     -- url opens the right tab and week; badge is the number shown on the app icon.
     select json_build_object(
            'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth,
@@ -169,7 +170,7 @@ as $$
            'url', case when d.comp = 'ucl' then '#ucl/' else '#predict/' end || d.week,
            'badge', d.missing,
            'title', 'Tahmin zamanı',
-           'body', case when d.comp = 'ucl' then 'Bugünkü Şampiyonlar Ligi maçları ' else d.week || '. hafta ' end
+           'body', case when d.comp = 'ucl' then 'Bugünkü Şampiyonlar Ligi maçları ' else d.week || '. haftanın bugünkü maçları ' end
                    || _push_in(d.lock_at) || ' sonra kilitleniyor, ' || d.missing || ' maçın eksik.')
       from due d
       join ins i on i.player_id = d.player_id and i.gkey = d.gkey

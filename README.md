@@ -6,8 +6,10 @@ A Süper Lig 2026–27 score-prediction league for four friends.
   A signed-in player can choose a new PIN with "PIN'i değiştir" next to their name (current PIN, then the new one
   twice). A forgotten PIN can only be reset in Supabase.
 - **Data:** Supabase. `schema.sql` creates the tables and the four functions the page calls
-  (`get_state`, `login`, `save_picks`, `change_pin`). PINs are checked in the database. A week locks at its first kickoff:
-  no prediction for that week can be changed after that, and only then are other players' predictions returned.
+  (`get_state`, `login`, `save_picks`, `change_pin`). PINs are checked in the database. Each match day
+  (Istanbul date) locks at that day's first kickoff, so a week played over 2–4 days locks day by day:
+  no prediction for that day's matches can be changed after that, and only then are other players'
+  predictions for them returned (`_match_locked` in `schema.sql`).
 - **Scores:** `.github/workflows/sync.yml` runs `sync.mjs` every 10 minutes (09:00–22:59 UTC).
   It reads ESPN's public Süper Lig and Champions League scoreboards (plus the Champions League table)
   and upserts them into Supabase. It needs the repository secret `SUPABASE_SECRET_KEY`.
@@ -31,8 +33,8 @@ A Süper Lig 2026–27 score-prediction league for four friends.
 
 - **Maç Öncesi Bildirimler:** a signed-in player can turn reminders on or off with the
   "Maç Öncesi Bildirimler" button next to their name (on an iPhone this only works in the home-screen app).
-  When a Süper Lig week or a Champions League day locks within 2 hours and the player still has matches
-  in it without a prediction, their phone gets one notification. Signing out turns it off on that phone.
+  When a match day (Süper Lig or Champions League) locks within 2 hours and the player still has matches
+  on it without a prediction, their phone gets one notification (so up to one per match day). Signing out turns it off on that phone.
   Pieces: `push.sql` (tables, functions and a Supabase Cron job every 5 minutes),
   `supabase/functions/push-reminders/index.ts` (the Edge Function that sends them) and `sw.js`
   (shows the notification). The push key pair (VAPID) is kept outside the repository; the public half
@@ -54,10 +56,11 @@ A Süper Lig 2026–27 score-prediction league for four friends.
   from the service worker cache fails to display). A team without a logo shows its initials. The logo
   files are not stored in this repository (club crests are the clubs' trademarks).
 
-- **Joker maç** (from week 14): before a Süper Lig week locks, each player votes for one of its matches
-  (`vote_joker`, votes hidden until the lock). The match with the most votes is the week's joker and
-  everyone's points from it count double; on a tie, or with no votes, a match is drawn from the whole
-  week (`_joker` in `schema.sql`, using a secret salt in `meta` so the draw can't be predicted).
+- **Joker maç** (from week 14): each player picks one Süper Lig match a week as their own joker
+  (`vote_joker`); only that player's points from it count double. The pick can be changed until the
+  picked match's day locks and stays hidden from the others until then; no pick, no joker.
+  `get_state` returns each joker once it is fixed (`jokers`) and, before that, only who has picked
+  (`joker_voted`). The weekly summary's copy of the scoring applies the same rule.
 - **Weekly summary:** when every match of a Süper Lig week is over, players with notifications on get
   their result (rank, points, and the period winner after the second week of a period).
   `push.sql` says which week is due; the Edge Function works out the points with a copy of the
@@ -73,7 +76,10 @@ A Süper Lig 2026–27 score-prediction league for four friends.
   [Bzzoiro](https://sports.bzzoiro.com) (`meta` key `unavailable`, at most once an hour; needs the
   repository secret `BZZOIRO_KEY`, a free account key) and (b) every team's ESPN squad once a day
   (`meta` key `squads`, read one team at a time with `get_team_extra`). The injury lists are
-  "known absentees" only: they can miss players.
+  "known absentees" only: they can miss players. The Bzzoiro sync also saves each team's predicted
+  (or, near kickoff, confirmed) XI for its next match (`meta` key `lineups`); the team page draws it
+  on a pitch by formation, with the bench below and the full ESPN squad folded under "Tüm kadro".
+  A team without a lineup shows the squad list instead.
 
 ## Scoring
 
