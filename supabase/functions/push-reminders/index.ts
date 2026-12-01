@@ -4,9 +4,12 @@
 //   * the weekly summary: when a Süper Lig week has finished, push_summary_claim() hands out that
 //     week once, and this function works out everyone's points (same scoring as the page) and
 //     sends each player their own result.
+//   * team pages: when team_extras_claim() says so (every 6 hours, every 5 minutes in the 2 hours before a
+//     kickoff), it fetches injuries/suspensions and predicted or official lineups from Bzzoiro for
+//     every team's next match and saves them with team_extras_save().
 // Phones whose push address no longer works are forgotten. Calling it when nothing is due does nothing.
 //
-// Needs one secret (Edge Functions > Secrets): VAPID_PRIVATE_KEY.
+// Secrets (Edge Functions > Secrets): VAPID_PRIVATE_KEY, and BZZOIRO_KEY for the team pages.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import webpush from "npm:web-push@3.6.7";
 
@@ -104,7 +107,81 @@ function summaries(st: State, week: number): Record<string, { title: string; bod
   return out;
 }
 
+// ---------- team pages: injuries and lineups from Bzzoiro ----------
+// Team names differ between sources ("Beşiktaş JK", "FC Bayern München", "Inter"): compare them
+// without accents, club prefixes/suffixes and punctuation.
+const STOP = new Set(["fc", "sk", "ssc", "kv", "rc", "losc", "jk", "cf", "sc", "ac", "as", "afc", "club", "sv", "bk"]);
+const words = (s: string) => String(s).toLocaleLowerCase("tr").replace(/ı/g, "i").replace(/ø/g, "o").replace(/ß/g, "ss")
+  .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((t) => t && !STOP.has(t));
+const sameTeam = (a: string, b: string) => {
+  const x = words(a), y = words(b); if (!x.length || !y.length) return false;
+  const X = x.join(" "), Y = y.join(" ");
+  return X.includes(Y) || Y.includes(X) || x.some((t) => t.length >= 4 && y.includes(t));
+};
+type Upcoming = { id: string; home: string; away: string; kickoff: string };
+type BzPlayer = { name: string; short_name: string; status?: string; reason?: string; position?: string;
+  jersey_number?: number | null; captain?: boolean };
+
+async function teamExtras(): Promise<string> {
+  const key = Deno.env.get("BZZOIRO_KEY");
+  if (!key) return "no BZZOIRO_KEY";
+  const claim = await rpc("team_extras_claim");
+  if (!claim) return "not due";
+  const bz = async (path: string) => {
+    const r = await fetch(`https://sports.bzzoiro.com/api/v2${path}`, { headers: { Authorization: `Token ${key}` } });
+    if (!r.ok) throw new Error(`Bzzoiro ${path}: HTTP ${r.status}`);
+    return r.json();
+  };
+  const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const from = day(Date.now() - 864e5), to = day(Date.now() + 8 * 864e5);
+  const events: { id: number; event_date: string; home_team: string; away_team: string }[] = [];
+  for (const league of [11, 7]) { // 11 = Trendyol Süper Lig, 7 = UEFA Champions League
+    const j = await bz(`/events/?league=${league}&date_from=${from}&date_to=${to}`);
+    events.push(...(j.results || []));
+  }
+  // Each team's next match (earliest first, a match being played counts), and its Bzzoiro event.
+  const ours: Upcoming[] = claim.matches || [];
+  const todo: { m: Upcoming; eid: number }[] = [];
+  const seen = new Set<string>();
+  for (const m of ours) {
+    if (seen.has(m.home) && seen.has(m.away)) continue;
+    const e = events.find((x) => Math.abs(Date.parse(x.event_date) - Date.parse(m.kickoff)) <= 15 * 60e3
+      && sameTeam(x.home_team, m.home) && sameTeam(x.away_team, m.away));
+    if (!e) continue;
+    seen.add(m.home); seen.add(m.away);
+    todo.push({ m, eid: e.id });
+  }
+  const unavailable: Record<string, unknown> = {}, lineups: Record<string, unknown> = {};
+  const now = new Date().toISOString();
+  for (let i = 0; i < todo.length; i += 5) { // five at a time
+    const got = await Promise.all(todo.slice(i, i + 5).map(async (t) => ({ ...t, l: await bz(`/events/${t.eid}/lineups/`) })));
+    for (const { m, l } of got) {
+      const u = l.unavailable_players || {};
+      for (const [team, side] of [[m.home, "home"], [m.away, "away"]] as const) {
+        if (!unavailable[team]) {
+          unavailable[team] = { m: m.id, at: l.updated_at || now,
+            p: (u[side] || []).map((p: BzPlayer) => ({ n: p.name, k: p.short_name, s: p.status, r: p.reason })) };
+        }
+        const x = l.lineups?.[side];
+        if (!lineups[team] && x?.players?.length === 11) {
+          const pl = (p: BzPlayer) => ({ n: p.name, k: p.short_name, no: p.jersey_number ?? null, pos: p.position || "",
+            ...(p.captain ? { cap: true } : {}) });
+          lineups[team] = { m: m.id, st: l.lineup_status || "predicted", f: x.formation || "", c: x.confidence ?? null,
+            x: x.players.map(pl), b: (x.substitutes || []).map(pl) };
+        }
+      }
+    }
+  }
+  // Keep the last good data if Bzzoiro returned nothing usable this time.
+  if (!Object.keys(unavailable).length) return `no matches found (${events.length} Bzzoiro events)`;
+  await rpc("team_extras_save", { p_unavailable: unavailable, p_lineups: lineups });
+  return `${Object.keys(unavailable).length} teams, ${Object.keys(lineups).length} lineups`;
+}
+
 Deno.serve(async () => {
+  // Team pages first, on their own: a failure here never stops notifications.
+  let extras = "";
+  try { extras = await teamExtras(); } catch (e) { extras = "error: " + String(e); console.error("team extras", e); }
   try {
     const priv = Deno.env.get("VAPID_PRIVATE_KEY");
     if (!priv) throw new Error("VAPID_PRIVATE_KEY secret is missing");
@@ -141,9 +218,9 @@ Deno.serve(async () => {
       }
     }));
     if (gone.length) await rpc("push_gone", { p_endpoints: gone });
-    return Response.json({ sent, gone: gone.length, failed, summaryWeek: sum?.week ?? null });
+    return Response.json({ sent, gone: gone.length, failed, summaryWeek: sum?.week ?? null, extras });
   } catch (e) {
     console.error(e);
-    return Response.json({ error: String(e) }, { status: 500 });
+    return Response.json({ error: String(e), extras }, { status: 500 });
   }
 });
