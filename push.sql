@@ -290,7 +290,7 @@ revoke all on function public._extras_due() from public, anon, authenticated;
 
 -- Called by the Edge Function: if a refresh is due, marks it as started (so overlapping runs don't
 -- both do it) and returns the matches to look up: not over yet, kicked off within the last 3 hours
--- or in the next 8 days, earliest first. Returns null when nothing is due.
+-- or in the next 10 days, earliest first. Returns null when nothing is due.
 create or replace function public.team_extras_claim()
 returns json
 language plpgsql
@@ -307,7 +307,7 @@ begin
     (select coalesce(json_agg(json_build_object('id', id, 'home', home, 'away', away, 'kickoff', kickoff) order by kickoff, id), '[]'::json)
        from matches
       where comp in ('tsl', 'ucl') and state <> 'post'
-        and kickoff > now() - interval '3 hours' and kickoff < now() + interval '8 days'));
+        and kickoff > now() - interval '3 hours' and kickoff < now() + interval '10 days'));
 end
 $$;
 
