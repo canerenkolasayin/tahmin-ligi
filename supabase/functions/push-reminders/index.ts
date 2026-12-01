@@ -33,7 +33,7 @@ type Msg = { endpoint: string; p256dh: string; auth: string; [field: string]: un
 type Match = { id: string; week: number; kickoff: string; home: string; away: string; hs: number | null;
   as: number | null; state: string; done: boolean; comp: string; predictable: boolean };
 type State = { players: { id: string; short: string }[]; matches: Match[];
-  picks: { p: string; m: string; h: number; a: number }[]; jokers: { w: number; m: string }[] };
+  picks: { p: string; m: string; h: number; a: number }[]; jokers: { p: string; w: number; m: string }[] };
 const NEW_RULES_WEEK = 13;
 const POOLS_OLD: [string, number][] = [["exact", 250], ["winner", 200], ["btts", 150]];
 const POOLS: [string, number][] = [["exact", 250], ["winner", 200], ["ou", 100], ["btts", 100]];
@@ -54,19 +54,21 @@ function weekTotals(st: State) {
     : (ends.find((e) => e.end >= kick(m)) ?? ends[ends.length - 1] ?? { w: 0 }).w;
   const picks: Record<string, Record<string, { h: number; a: number }>> = {};
   st.picks.forEach((x) => { (picks[x.p] = picks[x.p] || {})[x.m] = { h: x.h, a: x.a }; });
-  const jokers: Record<number, string> = {};
-  (st.jokers || []).forEach((j) => { jokers[j.w] = j.m; });
+  // Personal jokers: a player's own share on their joker match counts double.
+  const jokers = new Set<string>();
+  (st.jokers || []).forEach((j) => { if (j.p) jokers.add(j.p + "|" + j.m); });
   const out: Record<number, Record<string, number>> = {};
   for (const m of [...tsl, ...ucl]) {
     if (!(m.state === "post" && m.done && Number.isFinite(m.hs) && Number.isFinite(m.as))) continue;
-    const w = bucket(m), mult = m.comp !== "ucl" && jokers[m.week] === m.id ? 2 : 1;
+    const w = bucket(m);
+    const mult = (pid: string) => m.comp !== "ucl" && m.week >= 14 && jokers.has(pid + "|" + m.id) ? 2 : 1;
     const entrants = st.players.filter((p) => picks[p.id]?.[m.id]);
     const hit = Object.fromEntries(entrants.map((p) => [p.id, hits(picks[p.id][m.id], m.hs!, m.as!)]));
     for (const [k, pool] of w >= NEW_RULES_WEEK ? POOLS : POOLS_OLD) {
       const winners = entrants.filter((p) => hit[p.id][k]);
       for (const p of winners) {
         const row = out[w] = out[w] || {};
-        row[p.id] = (row[p.id] || 0) + pool * mult / winners.length;
+        row[p.id] = (row[p.id] || 0) + pool * mult(p.id) / winners.length;
       }
     }
   }
