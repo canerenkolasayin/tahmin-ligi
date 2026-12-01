@@ -27,5 +27,3 @@ jobs:
         env:
           SUPABASE_URL: https://phmvejwbjqhbqzuaomgp.supabase.co
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          # Optional: injuries/suspensions from sports.bzzoiro.com (free account key).
-          BZZOIRO_KEY: ${{ secrets.BZZOIRO_KEY }}
