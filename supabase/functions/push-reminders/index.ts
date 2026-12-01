@@ -133,7 +133,8 @@ async function teamExtras(): Promise<string> {
     return r.json();
   };
   const day = (t: number) => new Date(t).toISOString().slice(0, 10);
-  const from = day(Date.now() - 864e5), to = day(Date.now() + 8 * 864e5);
+  // Whole days, a little wider than the matches team_extras_claim() returns (next 10 days).
+  const from = day(Date.now() - 864e5), to = day(Date.now() + 11 * 864e5);
   const events: { id: number; event_date: string; home_team: string; away_team: string }[] = [];
   for (const league of [11, 7]) { // 11 = Trendyol Süper Lig, 7 = UEFA Champions League
     const j = await bz(`/events/?league=${league}&date_from=${from}&date_to=${to}`);
