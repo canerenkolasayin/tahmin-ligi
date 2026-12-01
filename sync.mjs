@@ -99,6 +99,7 @@ addIds(tsl);
 console.log(`Süper Lig: ${tsl.length} matches in ${tslWeeks} weeks (${tsl.filter(m => m.done).length} finished, ${tsl.filter(m => m.state === "in").length} live).`);
 
 // ---------- Champions League ----------
+let uclMatches = [];
 // A failure here is logged but does not stop the Süper Lig sync.
 try {
   // From September only, so summer qualifying rounds are left out.
@@ -110,6 +111,7 @@ try {
   const predicted = ucl.filter(m => turkishIds.has(m.homeId) || turkishIds.has(m.awayId));
   await upsert("matches", ucl.map(m => row(m, true)));
   addIds(ucl);
+  uclMatches = ucl; // for the injury lookup further down
 
   const st = await getJson(`${ESPN}/v2/sports/soccer/uefa.champions/standings`);
   const entries = ((st.children || [])[0] || {}).standings?.entries || [];
@@ -124,6 +126,92 @@ try {
   console.log(`Champions League: ${ucl.length} matches in ${days} matchdays, ${predicted.length} with Turkish teams (all predicted); table ${table.length} teams.`);
 } catch (err) {
   console.warn(`Champions League sync skipped: ${err.message}`);
+}
+
+// ---------- Team extras: injuries/suspensions (Bzzoiro) and squads (ESPN) ----------
+// Both are optional: a failure is logged and never stops the score sync.
+const metaRow = async (key) => {
+  if (DRY_RUN) return null;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/meta?key=eq.${key}&select=value`, { headers: { apikey: KEY } });
+  return r.ok ? ((await r.json())[0] || {}).value ?? null : null;
+};
+const olderThan = async (key, minutes) => { const v = await metaRow(key); return !v || Date.now() - Date.parse(v) > minutes * 60e3; };
+
+// Team names differ between sources ("Beşiktaş JK", "FC Bayern München", "Inter"): compare them
+// without accents, club prefixes/suffixes and punctuation.
+const STOP = new Set(["fc", "sk", "ssc", "kv", "rc", "losc", "jk", "cf", "sc", "ac", "as", "afc", "club", "sv", "bk"]);
+const words = (s) => String(s).toLocaleLowerCase("tr").replace(/ı/g, "i").replace(/ø/g, "o").replace(/ß/g, "ss")
+  .normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((t) => t && !STOP.has(t));
+const sameTeam = (a, b) => {
+  const x = words(a), y = words(b); if (!x.length || !y.length) return false;
+  const X = x.join(" "), Y = y.join(" ");
+  return X.includes(Y) || Y.includes(X) || x.some((t) => t.length >= 4 && y.includes(t));
+};
+
+// Injuries and suspensions: Bzzoiro lists "unavailable players" per match. For every team with a
+// match in the next 8 days we keep the list from its next match. Refreshed at most once an hour.
+const BZ_KEY = process.env.BZZOIRO_KEY;
+if (BZ_KEY && (await olderThan("unavailable_at", 50))) {
+  try {
+    const bz = async (path) => {
+      const r = await fetch(`https://sports.bzzoiro.com/api/v2${path}`, { headers: { Authorization: `Token ${BZ_KEY}` } });
+      if (!r.ok) throw new Error(`Bzzoiro ${path}: HTTP ${r.status}`);
+      return r.json();
+    };
+    const day = (d) => new Date(d).toISOString().slice(0, 10);
+    const from = day(Date.now() - 864e5), to = day(Date.now() + 8 * 864e5);
+    const events = [];
+    for (const league of [11, 7]) { // 11 = Trendyol Süper Lig, 7 = UEFA Champions League
+      const j = await bz(`/events/?league=${league}&date_from=${from}&date_to=${to}`);
+      events.push(...(j.results || []));
+    }
+    // Our upcoming matches (from this run's fixtures), earliest first.
+    const ourAll = [...tsl, ...uclMatches];
+    const upcoming = ourAll.filter((m) => m.state === "pre" && Date.parse(m.kickoff) > Date.now() - 3 * 3600e3)
+      .sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+    const out = {};
+    for (const m of upcoming) {
+      if (out[m.home] && out[m.away]) continue; // both teams already have their next match
+      const e = events.find((x) => Math.abs(Date.parse(x.event_date) - Date.parse(m.kickoff)) <= 15 * 60e3
+        && sameTeam(x.home_team, m.home) && sameTeam(x.away_team, m.away));
+      if (!e) continue;
+      const l = await bz(`/events/${e.id}/lineups/`);
+      const u = l.unavailable_players || {};
+      const pack = (list) => (list || []).map((p) => ({ n: p.name, k: p.short_name, s: p.status, r: p.reason }));
+      for (const [team, side] of [[m.home, "home"], [m.away, "away"]]) {
+        if (!out[team]) out[team] = { m: m.id, at: l.updated_at || now, p: pack(u[side]) };
+      }
+    }
+    if (DRY_RUN) console.log("[dry run] unavailable:", JSON.stringify(out).slice(0, 600));
+    else await upsert("meta", [{ key: "unavailable", value: JSON.stringify(out) }, { key: "unavailable_at", value: now }]);
+    console.log(`Injuries: ${Object.keys(out).length} teams (${Object.values(out).reduce((n, t) => n + t.p.length, 0)} players) from ${events.length} Bzzoiro matches.`);
+  } catch (err) {
+    console.warn(`Injury sync skipped: ${err.message}`);
+  }
+}
+
+// Squads: ESPN's roster for every team in the app. Refreshed once a day; the page asks for one
+// team's squad at a time (get_team_extra), so this never weighs on the main data.
+if (await olderThan("squads_at", 20 * 60)) {
+  try {
+    const tslIds = new Set(tsl.flatMap((m) => [m.homeId, m.awayId]));
+    const squads = {};
+    for (const [team, id] of Object.entries(teamIds)) {
+      const league = tslIds.has(id) ? "tur.1" : "uefa.champions";
+      try {
+        const j = await getJson(`${ESPN}/site/v2/sports/soccer/${league}/teams/${id}/roster`);
+        squads[team] = (j.athletes || []).map((a) => ({
+          n: a.displayName, no: a.jersey || "", p: (a.position && (a.position.abbreviation || a.position.name)) || "",
+          age: a.age || null, c: (a.citizenship || a.citizenshipCountry?.abbreviation || ""),
+        }));
+      } catch (e) { console.warn(`Squad ${team}: ${e.message}`); }
+    }
+    if (DRY_RUN) console.log("[dry run] squads:", Object.keys(squads).length, "teams");
+    else await upsert("meta", [{ key: "squads", value: JSON.stringify(squads) }, { key: "squads_at", value: now }]);
+    console.log(`Squads: ${Object.keys(squads).length} teams.`);
+  } catch (err) {
+    console.warn(`Squad sync skipped: ${err.message}`);
+  }
 }
 
 await upsert("meta", [{ key: "team_ids", value: JSON.stringify(teamIds) }, { key: "synced_at", value: now }]);

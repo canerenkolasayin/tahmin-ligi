@@ -211,6 +211,23 @@ begin
 end
 $$;
 
+-- ---------- Team pages ----------
+-- One team's squad (ESPN roster, saved daily by sync.mjs). Kept out of get_state so the page only
+-- loads a squad when a team page is opened.
+create or replace function public.get_team_extra(p_team text)
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select json_build_object(
+    'squad', (select (value::jsonb) -> p_team from meta where key = 'squads'),
+    'squads_at', (select value from meta where key = 'squads_at'));
+$$;
+revoke all on function public.get_team_extra(text) from public;
+grant execute on function public.get_team_extra(text) to anon, authenticated;
+
 -- ---------- public functions ----------
 -- Everything the page shows. Other players' scores are only included once the week
 -- is locked; before that the page only learns that a prediction exists.
@@ -236,6 +253,8 @@ as $$
                  where not _match_locked(m.comp, m.week, m.kickoff)),
     'ucl_table', (select value::json from meta where key = 'ucl_standings'),
     'team_ids',  (select value::json from meta where key = 'team_ids'),   -- for team logos
+    -- injured/suspended players per team for its next match (sync.mjs, from Bzzoiro)
+    'unavailable', (select value::json from meta where key = 'unavailable'),
     -- Joker: the joker match of every locked week, everyone's votes once a week is locked, and
     -- for open weeks only who has voted (not for what).
     'jokers',    (select coalesce(json_agg(json_build_object('w', w, 'm', j)), '[]'::json)

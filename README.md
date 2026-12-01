@@ -66,6 +66,15 @@ A Süper Lig 2026–27 score-prediction league for four friends.
   achievements. **While predicting:** each team's last five results (G/B/M); in Canlı tablo, once a
   week locks, how the group called each match (Ev / Ber / Dep).
 
+- **Team pages:** tapping a team name or logo opens `#team/<name>`: league positions, injuries and
+  suspensions, this season's record (home/away), next matches, last 10 results, our group's points
+  from the team, and the squad. Match rows show "N eksik" when a team has known absentees.
+  `sync.mjs` saves (a) injuries/suspensions for each team's next match from
+  [Bzzoiro](https://sports.bzzoiro.com) (`meta` key `unavailable`, at most once an hour; needs the
+  repository secret `BZZOIRO_KEY`, a free account key) and (b) every team's ESPN squad once a day
+  (`meta` key `squads`, read one team at a time with `get_team_extra`). The injury lists are
+  "known absentees" only: they can miss players.
+
 ## Scoring
 
 Each match has pools split equally between the players who got that category right
