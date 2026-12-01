@@ -268,7 +268,72 @@ grant execute on function public.push_summary_claim() to service_role;
 -- The Edge Function reads the same data as the page to work out the points.
 grant execute on function public.get_state() to service_role;
 
--- Supabase Cron: every 5 minutes. Calls the Edge Function only when a reminder or summary is due.
+-- ---------- Team pages: injuries and lineups (Bzzoiro) ----------
+-- The Edge Function refreshes them every 6 hours, and on every run (every 5 minutes) while a match
+-- kicks off within 2 hours or kicked off less than 15 minutes ago, so the official XI (published
+-- about an hour before kickoff) replaces the prediction quickly. meta 'unavailable_at' is the time
+-- of the last refresh.
+create or replace function public._extras_due()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select value::timestamptz from meta where key = 'unavailable_at'), '-infinity'::timestamptz)
+         < now() - case when exists (select 1 from matches
+                                      where state <> 'post'
+                                        and kickoff between now() - interval '15 minutes' and now() + interval '2 hours')
+                        then interval '4 minutes' else interval '5 hours 50 minutes' end;
+$$;
+revoke all on function public._extras_due() from public, anon, authenticated;
+
+-- Called by the Edge Function: if a refresh is due, marks it as started (so overlapping runs don't
+-- both do it) and returns the matches to look up: not over yet, kicked off within the last 3 hours
+-- or in the next 8 days, earliest first. Returns null when nothing is due.
+create or replace function public.team_extras_claim()
+returns json
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+begin
+  perform 1 from meta where key = 'unavailable_at' for update;
+  if not _extras_due() then return null; end if;
+  insert into meta (key, value) values ('unavailable_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+  on conflict (key) do update set value = excluded.value;
+  return json_build_object('matches',
+    (select coalesce(json_agg(json_build_object('id', id, 'home', home, 'away', away, 'kickoff', kickoff) order by kickoff, id), '[]'::json)
+       from matches
+      where comp in ('tsl', 'ucl') and state <> 'post'
+        and kickoff > now() - interval '3 hours' and kickoff < now() + interval '8 days'));
+end
+$$;
+
+-- Called by the Edge Function with the new data: team -> injuries, team -> lineup.
+create or replace function public.team_extras_save(p_unavailable jsonb, p_lineups jsonb)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+begin
+  if jsonb_typeof(p_unavailable) <> 'object' or jsonb_typeof(p_lineups) <> 'object' then
+    raise exception 'bad input';
+  end if;
+  insert into meta (key, value) values ('unavailable', p_unavailable::text), ('lineups', p_lineups::text)
+  on conflict (key) do update set value = excluded.value;
+end
+$$;
+revoke all on function public.team_extras_claim() from public, anon, authenticated;
+revoke all on function public.team_extras_save(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.team_extras_claim() to service_role;
+grant execute on function public.team_extras_save(jsonb, jsonb) to service_role;
+
+-- Supabase Cron: every 5 minutes. Calls the Edge Function only when a reminder, a summary or a
+-- team-page refresh is due.
 create or replace function public.push_tick()
 returns void
 language plpgsql
@@ -279,7 +344,7 @@ begin
   delete from push_sent where at < now() - interval '60 days';
   delete from push_outbox where created_at < now() - interval '1 day';
   if exists (select 1 from push_outbox) or exists (select 1 from _push_due() where missing > 0)
-     or _summary_due() is not null then
+     or _summary_due() is not null or _extras_due() then
     perform net.http_post(
       -- The Edge Function is named "push-reminders" in the dashboard, but Supabase gave it the
       -- address "quick-processor" (shown on its Overview page).
@@ -310,3 +375,4 @@ select cron.schedule('tahmin-push', '*/5 * * * *', 'select public.push_tick()');
 --   select player_id, left(endpoint, 40), created_at from push_subs;   -- who has notifications on
 --   select * from push_sent order by at desc limit 10;                 -- reminders sent
 --   select * from _push_due();                                         -- reminders due right now
+--   select value from meta where key = 'unavailable_at';               -- last injury/lineup refresh

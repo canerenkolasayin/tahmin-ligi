@@ -48,7 +48,7 @@ A Süper Lig 2026–27 score-prediction league for four friends.
      (Supabase Cron calls it without a login; it only ever sends reminders that are due).
      The dashboard may give it a different web address than its name (here `quick-processor`);
      `push_tick()` in `push.sql` must use the address shown on the function's Overview page.
-  3. Edge Functions > Secrets: add `VAPID_PRIVATE_KEY`.
+  3. Edge Functions > Secrets: add `VAPID_PRIVATE_KEY` (and `BZZOIRO_KEY` for the team pages).
 
 - **Team logos:** `sync.mjs` saves each team's ESPN id (`meta` key `team_ids`, returned by `get_state`).
   The page loads the logo from ESPN's image service at 64 px (white-on-dark version first, then the
@@ -72,14 +72,16 @@ A Süper Lig 2026–27 score-prediction league for four friends.
 - **Team pages:** tapping a team name or logo opens `#team/<name>`: league positions, injuries and
   suspensions, this season's record (home/away), next matches, last 10 results, our group's points
   from the team, and the squad. Match rows show "N eksik" when a team has known absentees.
-  `sync.mjs` saves (a) injuries/suspensions for each team's next match from
-  [Bzzoiro](https://sports.bzzoiro.com) (`meta` key `unavailable`, at most once an hour; needs the
-  repository secret `BZZOIRO_KEY`, a free account key) and (b) every team's ESPN squad once a day
-  (`meta` key `squads`, read one team at a time with `get_team_extra`). The injury lists are
-  "known absentees" only: they can miss players. The Bzzoiro sync also saves each team's predicted
-  (or, near kickoff, confirmed) XI for its next match (`meta` key `lineups`); the team page draws it
-  on a pitch by formation, with the bench below and the full ESPN squad folded under "Tüm kadro".
-  A team without a lineup shows the squad list instead.
+  (a) Injuries/suspensions and the predicted (or, near kickoff, official) XI for each team's next match
+  come from [Bzzoiro](https://sports.bzzoiro.com) (`meta` keys `unavailable` and `lineups`). The
+  Edge Function fetches them when `team_extras_claim()` in `push.sql` says so: every 6 hours, and every
+  5 minutes from 2 hours before a kickoff, so the official XI shows up soon after it is announced.
+  This runs from Supabase Cron because GitHub's schedule can skip an hour. It needs the Edge Function
+  secret `BZZOIRO_KEY` (a free account key). (b) `sync.mjs` saves every team's ESPN squad once a day
+  (`meta` key `squads`). The page reads a team's squad and lineup with `get_team_extra`. The injury
+  lists are "known absentees" only: they can miss players. The team page draws the XI on a pitch by
+  formation, with the bench below and the full ESPN squad folded under "Tüm kadro"; a team without a
+  lineup shows the squad list instead.
 
 ## Scoring
 

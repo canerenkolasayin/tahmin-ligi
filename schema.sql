@@ -227,6 +227,7 @@ as $$
   select json_build_object(
     'squad', (select (value::jsonb) -> p_team from meta where key = 'squads'),
     'lineup', (select (value::jsonb) -> p_team from meta where key = 'lineups'),
+    'extras_at', (select value from meta where key = 'unavailable_at'),
     'squads_at', (select value from meta where key = 'squads_at'));
 $$;
 revoke all on function public.get_team_extra(text) from public;
