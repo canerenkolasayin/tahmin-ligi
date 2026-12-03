@@ -269,16 +269,7 @@ grant execute on function public.push_summary_claim() to service_role;
 grant execute on function public.get_state() to service_role;
 
 -- ---------- Injuries (team pages) and match pages (Bzzoiro) ----------
--- match_extras: one row per match with what the match page shows (data, written only by the Edge
--- Function): lineups with player ratings and market values, the model's prediction, odds, stats
--- and momentum. final = the match is over and its stats are in, so it is not fetched again.
-create table if not exists public.match_extras (
-  match_id   text primary key,
-  data       jsonb not null default '{}'::jsonb,
-  final      boolean not null default false,
-  updated_at timestamptz not null default now()
-);
-alter table public.match_extras enable row level security;  -- no policies: functions only
+-- The match_extras table (one row per match for the match page) is created in schema.sql.
 
 -- Every 6 hours a full refresh (every match in the next 10 days). On top of that, on every run
 -- (every 5 minutes) while a match kicks off within 2 hours, is being played, or ended without its

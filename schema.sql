@@ -214,7 +214,16 @@ begin
 end
 $$;
 
--- Match pages (lineups, ratings, prediction, odds, stats): get_match_extra in push.sql.
+-- Match pages: one row per match with lineups, ratings, prediction, odds and stats, written only by
+-- the Edge Function (team_extras_save in push.sql); final = over and its stats are in. The page reads
+-- a row with get_match_extra (push.sql), and every match's odds come with get_state.
+create table if not exists public.match_extras (
+  match_id   text primary key,
+  data       jsonb not null default '{}'::jsonb,
+  final      boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table public.match_extras enable row level security;  -- no policies: functions only
 
 -- ---------- public functions ----------
 -- Everything the page shows. Other players' scores are only included once the week
@@ -249,6 +258,11 @@ as $$
                       from joker_votes where _joker_locked(match_id)),
     'joker_voted', (select coalesce(json_agg(json_build_object('p', player_id, 'w', week)), '[]'::json)
                       from joker_votes where not _joker_locked(match_id)),
+    -- Bzzoiro's odds and prediction per match (Edge Function, push.sql), shown in the match lists.
+    'odds',      (select coalesce(json_object_agg(match_id, data -> 'odds'), '{}'::json)
+                    from match_extras where data ? 'odds'),
+    'preds',     (select coalesce(json_object_agg(match_id, data -> 'pred'), '{}'::json)
+                    from match_extras where data ? 'pred'),
     'synced_at', (select value from meta where key = 'synced_at'),
     'now', now()
   );
