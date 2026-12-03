@@ -105,8 +105,8 @@ a.btn{text-decoration:none;display:inline-block}
 /* Joker maç: the badge, the vote button and the panel above the week's matches.
    Equal padding around a cap-height-trimmed text puts the label exactly in the middle of its pill. */
 .jk{display:inline-block;background:var(--accent);color:var(--accent-ink);border-radius:5px;padding:4px 6px;line-height:1;text-box:trim-both cap alphabetic;font-weight:700;font-size:11px;letter-spacing:.03em;text-transform:none;white-space:nowrap;vertical-align:middle}
-.jkv{display:inline-flex;align-items:center;justify-content:center;width:38px;height:28px;padding:0;border:1px solid var(--line);background:transparent;border-radius:999px;
-  font-size:16px;line-height:1;cursor:pointer;filter:grayscale(1);opacity:.55}
+.jkv{display:inline-flex;align-items:center;justify-content:center;width:44px;height:32px;padding:0;border:1px solid var(--line);background:transparent;border-radius:999px;
+  font-size:19px;line-height:1;cursor:pointer;filter:grayscale(1);opacity:.55}
 .jkv.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent);filter:none;opacity:1}
 @media (hover:hover){.jkv:not(.on):hover{opacity:.85;filter:none}}
 .jkp{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
@@ -164,7 +164,11 @@ a.btn{text-decoration:none;display:inline-block}
 .mcard .mgo{right:5px}
 .mcard.match:first-child{border-top:1px solid var(--line)}
 .mcard.jok{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.mcard .fixture{align-items:start;gap:10px}
+.mcard .fixture{align-items:start;gap:6px}
+/* Names stay on one line: on a narrow phone the longest card names ("F.Karagümrük") shrink a
+   little to fit their half of the card instead of wrapping. */
+.mcard .tcol{container-type:inline-size}
+.mcard .tcol .tn{font-size:min(19px,20cqi);white-space:nowrap}
 .mcard .score{margin-top:10px}
 .tcol{display:flex;flex-direction:column;gap:6px;min-width:0;font-family:var(--display);font-weight:600;font-size:19px;line-height:1.05}
 .tcol.th{align-items:flex-start;text-align:left}
@@ -567,6 +571,11 @@ const fmtTime=new Intl.DateTimeFormat("tr-TR",{hour:"2-digit",minute:"2-digit"})
 const dshort=new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"short"});
 // "Cuma 4 Ara 20:00" (match cards).
 const fmtWday=new Intl.DateTimeFormat("tr-TR",{weekday:"long"}),fmtHm=new Intl.DateTimeFormat("tr-TR",{hour:"2-digit",minute:"2-digit"});
+// Match cards use short club names so every name fits on one line at phone width and both teams'
+// form boxes sit at the same height; the match and team pages keep the full name. Add a club here
+// if its name wraps onto two lines on a card.
+const SHORT_NAMES={"Çaykur Rizespor":"Ç.Rizespor","Erzurumspor FK":"Erzurumspor","Fatih Karagümrük":"F.Karagümrük","İstanbul Başakşehir":"İ.Başakşehir"};
+const cardName=t=>SHORT_NAMES[t]||t;
 const cardDate=t=>{const d=new Date(t);return fmtWday.format(d)+" "+dshort.format(d)+" "+fmtHm.format(d)};
 const kick=m=>new Date(m.kickoff).getTime();
 const started=m=>m.state!=="pre"||now()>=kick(m);
@@ -968,7 +977,7 @@ function matchRow(m,me){
   // A team: logo above the name, then its form and known absentees.
   // Home team pinned to the card's left edge, away team to its right edge.
   const side=(t,cls)=>{const l=logo(t);l.classList.add("tl-c");
-    return h("div",{class:"tcol "+cls},l,h("span",{class:"tn",text:t}),formEl(t,kick(m)),eksEl(t,m))};
+    return h("div",{class:"tcol "+cls},l,h("span",{class:"tn",text:cardName(t),title:t}),formEl(t,kick(m)),eksEl(t,m))};
   const myJoker=me&&!isUcl(m)&&jokerOf(me,m.week)===m.id;
   // The date/time and lock status are in the header above the card; inside it only the joker
   // (above the ":") and, once the match has started, its own status (live, full time, ...).
