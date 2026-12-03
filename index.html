@@ -98,7 +98,7 @@ a.btn{text-decoration:none;display:inline-block}
    as .fixture, so it sits right above the score's ":"), status on the right. Every piece is
    trimmed to its capital height (text-box) and centred, so the texts line up exactly whatever the
    font's line metrics (iPhone Safari and Chrome place them differently). */
-.meta{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.meta{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px}
 .meta>span,.metar>.state{text-box:trim-both cap alphabetic;line-height:1}
 .metac{display:inline-flex;justify-self:center}
 .metar{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;justify-self:end}
@@ -150,8 +150,12 @@ a.btn{text-decoration:none;display:inline-block}
 .ekst.suspended{background:var(--accent);color:var(--accent-ink)}
 /* Match pages (#match/<id>) */
 [data-match]{cursor:pointer}
-.mgo{font-size:17px;line-height:1;color:var(--muted);text-box:trim-both cap alphabetic}
-@media (max-width:520px){.mgo{display:none}}
+/* A whole match row opens its match page; the "›" on its right edge says so. */
+.match[data-match]{position:relative;padding-right:26px}
+.mgo{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:24px;line-height:1;color:var(--muted);pointer-events:none}
+@media (hover:hover){.match[data-match]:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}.match[data-match]:hover .mgo{color:var(--accent)}}
+.mpteams{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.mpteams .link{font-size:14px}
 .mphead{gap:10px}
 .mphead .fixture{margin-top:4px}
 .mpsub{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;font-size:13px;color:var(--muted)}
@@ -946,8 +950,9 @@ function matchRow(m,me){
   else if(me&&st)under.push(mine?"Tahminin kilitlendi":"Tahmin yapılmadı");
   return h("div",{class:"match","data-match":m.id},
     h("div",{class:"meta"},h("span",{},fmtDate.format(new Date(m.kickoff))),h("span",{class:"metac"},jokerTag(m)),
-      h("span",{class:"metar"},statusChip(m),h("span",{class:"mgo","aria-hidden":"true",title:"Maç detayı"},"›"))),
-    h("div",{class:"fixture"},h("div",{class:"team home","data-team":m.home},teamTag(m.home,true,[formEl(m.home,kick(m)),eksEl(m.home,m)])),center,h("div",{class:"team","data-team":m.away},teamTag(m.away,false,[formEl(m.away,kick(m)),eksEl(m.away,m)]))),
+      h("span",{class:"metar"},statusChip(m))),
+    h("span",{class:"mgo","aria-hidden":"true"},"›"),
+    h("div",{class:"fixture"},h("div",{class:"team home"},teamTag(m.home,true,[formEl(m.home,kick(m)),eksEl(m.home,m)])),center,h("div",{class:"team"},teamTag(m.away,false,[formEl(m.away,kick(m)),eksEl(m.away,m)]))),
     under.length?h("div",{class:"under"},under):null)
 }
 async function savePicks(){
@@ -1277,7 +1282,7 @@ function quickRow(m){
     mid=h("div",{class:"qscore"},h("span",{class:"qbox ghost"},nil()),h("span",{class:"sep"},":"),h("span",{class:"qbox ghost"},nil()));
   }
   return h("div",{class:"qrow"+(changed?" changed":"")+(hasTR(m)?" tr":""),"data-match":m.id},
-    h("span",{class:"qh","data-team":m.home},teamTag(m.home,true,[formEl(m.home,kick(m)),eksEl(m.home,m)])),mid,h("span",{class:"qa","data-team":m.away},teamTag(m.away,false,[formEl(m.away,kick(m)),eksEl(m.away,m)])),
+    h("span",{class:"qh"},teamTag(m.home,true,[formEl(m.home,kick(m)),eksEl(m.home,m)])),mid,h("span",{class:"qa"},teamTag(m.away,false,[formEl(m.away,kick(m)),eksEl(m.away,m)])),
     h("span",{class:"qok","aria-label":mine?"Kayıtlı":"Tahmin yok"},mine&&!changed?"✓":""))}
 function quickIn(id,val,label,onv){
   return h("input",{id,class:"qbox",value:val,inputmode:"numeric",pattern:"[0-9]*",maxlength:"2",placeholder:" ","aria-label":label,autocomplete:"off",enterkeyhint:"next",
@@ -1303,7 +1308,7 @@ function lockedRow(m){
         poolsFor(m).forEach(([k,l])=>sub.push(h("span",{class:"tag"+(r&&r.hit[k]?" hit":""),title:l},SHORT[k])));
         sub.push(h("span",{class:"pts"+(live?" prov":"")+(r&&r.total===0?" zero":"")},"+"+fmtPts(r?r.total:0)))}}}
   return h("div",{class:"qrow lockedrow"+(hasTR(m)?" tr":"")+(me&&mine?" mine":""),"data-match":m.id},
-    h("span",{class:"qh","data-team":m.home},teamTag(m.home,true)),h("div",{class:"qscore"},box(m.hs),h("span",{class:"sep"},":"),box(m.as)),h("span",{class:"qa","data-team":m.away},teamTag(m.away)),h("span",{}),
+    h("span",{class:"qh"},teamTag(m.home,true)),h("div",{class:"qscore"},box(m.hs),h("span",{class:"sep"},":"),box(m.as)),h("span",{class:"qa"},teamTag(m.away)),h("span",{}),
     sub.some(Boolean)?h("div",{class:"qsub"},sub.filter(Boolean)):null)}
 /* A day's header: date, lock state and how many of my picks are in. */
 function dayHead(day,list){
@@ -1509,12 +1514,12 @@ function teamView(team){
   const results=h("section",{class:"panel"},h("h2",{},"Son maçlar"),
     fin.length?h("div",{class:"tpres"},fin.slice(-10).reverse().map(m=>h("div",{class:"tprow","data-match":m.id},
       h("span",{class:"muted small"},dshort.format(new Date(m.kickoff))),h("span",{class:"muted small"},m.home===team?"İç":"Dış"),
-      h("span",{class:"tm","data-team":opp(m)},teamTag(opp(m))),
+      h("span",{class:"tm"},teamTag(opp(m))),
       h("b",{},m.home===team?`${m.hs}–${m.as}`:`${m.as}–${m.hs}`),h("span",{class:"form"},h("i",{class:"f"+res(m)},h("b",{},res(m))))))):h("p",{class:"small muted",style:"margin:0"},"Henüz biten maç yok."));
   const upcoming=next.length?h("section",{class:"panel"},h("h2",{},"Sıradaki maçlar"),
     h("div",{class:"tpres"},next.map(m=>h("div",{class:"tprow","data-match":m.id},
       h("span",{class:"muted small"},fmtShort.format(new Date(m.kickoff))),h("span",{class:"muted small"},m.home===team?"İç":"Dış"),
-      h("span",{class:"tm","data-team":opp(m)},teamTag(opp(m))),h("span",{class:"small "+(locked(m)?"muted":"good")},isUcl(m)?"ŞL":m.week+". hf"),statusChip(m))))):null;
+      h("span",{class:"tm"},teamTag(opp(m))),h("span",{class:"small "+(locked(m)?"muted":"good")},isUcl(m)?"ŞL":m.week+". hf"),statusChip(m))))):null;
   // Our group and this team.
   const withPicks=fin.filter(m=>S.players.some(p=>(S.picks[p.id]||{})[m.id]));
   let grp=null;
@@ -1611,6 +1616,7 @@ function matchView(id){
     h("div",{class:"mpsub"},h("span",{},isUcl(m)?"Şampiyonlar Ligi":"Süper Lig · "+m.week+". hafta"),h("span",{},fmtDate.format(new Date(m.kickoff))),statusChip(m)),
     h("div",{class:"fixture"},h("div",{class:"team home","data-team":m.home},teamTag(m.home,true)),
       h("div",{class:"score"},box(m.hs),h("span",{class:"sep"},":"),box(m.as)),h("div",{class:"team","data-team":m.away},teamTag(m.away,false))),
+    h("div",{class:"mpteams"},[m.home,m.away].map(t=>h("button",{class:"link",onclick:()=>{S.teamFromApp=true;openTeam(t)}},t+" sayfası ›"))),
     mine?h("div",{class:"mpsub"},"Tahminin "+mine.h+"–"+mine.a+(isJokerFor(S.me,m)?" · Joker ×2":"")):null);
   const lineups=h("section",{class:"panel"},h("h2",{},x&&x.lu&&x.lu.st==="confirmed"?"İlk 11":"Muhtemel İlk 11"),
     loading?note("Yükleniyor…"):!x||!x.lu?note("Kadrolar henüz yok. Bzzoiro'nun tahmini kadrosu maçtan birkaç gün önce, resmi kadro maçtan yaklaşık bir saat önce gelir."):
