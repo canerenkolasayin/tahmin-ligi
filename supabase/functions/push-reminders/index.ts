@@ -4,9 +4,10 @@
 //   * the weekly summary: when a Süper Lig week has finished, push_summary_claim() hands out that
 //     week once, and this function works out everyone's points (same scoring as the page) and
 //     sends each player their own result.
-//   * team pages: when team_extras_claim() says so (every 6 hours, every 5 minutes in the 2 hours before a
-//     kickoff), it fetches injuries/suspensions and predicted or official lineups from Bzzoiro for
-//     every team's next match and saves them with team_extras_save().
+//   * team and match pages: when team_extras_claim() says so (every 6 hours for every match in the
+//     next 10 days; every 5 minutes for matches about to start, being played or just finished), it
+//     fetches from Bzzoiro the injuries/suspensions, lineups, player ratings and market values, the
+//     model's prediction, odds, and live stats and momentum, and saves them with team_extras_save().
 // Phones whose push address no longer works are forgotten. Calling it when nothing is due does nothing.
 //
 // Secrets (Edge Functions > Secrets): VAPID_PRIVATE_KEY, and BZZOIRO_KEY for the team pages.
@@ -118,65 +119,129 @@ const sameTeam = (a: string, b: string) => {
   const X = x.join(" "), Y = y.join(" ");
   return X.includes(Y) || Y.includes(X) || x.some((t) => t.length >= 4 && y.includes(t));
 };
-type Upcoming = { id: string; home: string; away: string; kickoff: string };
-type BzPlayer = { name: string; short_name: string; status?: string; reason?: string; position?: string;
+type Ours = { id: string; home: string; away: string; kickoff: string; state: string; comp: string; pat: string | null };
+type BzEvent = { id: number; event_date: string; home_team: string; away_team: string; home_team_id: number;
+  away_team_id: number; status: string };
+type BzPlayer = { id: number; name: string; short_name: string; status?: string; reason?: string; position?: string;
   jersey_number?: number | null; captain?: boolean };
+
+// The team stats the match page shows (Bzzoiro's names), home and away.
+const STAT_KEYS = ["ball_possession", "expected_goals", "total_shots", "shots_on_target", "big_chances", "corner_kicks",
+  "pass_accuracy_pct", "goalkeeper_saves", "fouls", "offsides", "yellow_cards", "red_cards"];
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 async function teamExtras(): Promise<string> {
   const key = Deno.env.get("BZZOIRO_KEY");
   if (!key) return "no BZZOIRO_KEY";
   const claim = await rpc("team_extras_claim");
   if (!claim) return "not due";
+  const full = !!claim.full, ours: Ours[] = claim.matches || [];
+  if (!ours.length) return `${full ? "full" : "near"}: no matches`;
+  let calls = 0;
   const bz = async (path: string) => {
+    calls++;
     const r = await fetch(`https://sports.bzzoiro.com/api/v2${path}`, { headers: { Authorization: `Token ${key}` } });
     if (!r.ok) throw new Error(`Bzzoiro ${path}: HTTP ${r.status}`);
     return r.json();
   };
+  const soft = (path: string) => bz(path).catch((e) => { console.warn(String(e)); return null; });
+  // Runs the matches three at a time (each makes 2-4 requests at once; Bzzoiro was tested with five
+  // parallel requests, so this stays near that).
+  const pool = async <T>(jobs: (() => Promise<T>)[]) => {
+    const out: T[] = [];
+    for (let i = 0; i < jobs.length; i += 3) out.push(...await Promise.all(jobs.slice(i, i + 3).map((j) => j())));
+    return out;
+  };
   const day = (t: number) => new Date(t).toISOString().slice(0, 10);
-  // Whole days, a little wider than the matches team_extras_claim() returns (next 10 days).
-  const from = day(Date.now() - 864e5), to = day(Date.now() + 11 * 864e5);
-  const events: { id: number; event_date: string; home_team: string; away_team: string }[] = [];
-  for (const league of [11, 7]) { // 11 = Trendyol Süper Lig, 7 = UEFA Champions League
+  const ks = ours.map((m) => Date.parse(m.kickoff));
+  const from = day(Math.min(...ks) - 864e5), to = day(Math.max(...ks) + 864e5);
+  const leagues = [...new Set(ours.map((m) => (m.comp === "ucl" ? 7 : 11)))]; // 11 = Süper Lig, 7 = Champions League
+  const events: BzEvent[] = [];
+  const preds = new Map<number, any>();
+  for (const league of leagues) {
     const j = await bz(`/events/?league=${league}&date_from=${from}&date_to=${to}`);
     events.push(...(j.results || []));
+    const p = await soft(`/predictions/?league=${league}&date_from=${from}&date_to=${to}`);
+    for (const x of p?.results || []) if (x.event?.id) preds.set(x.event.id, x.markets);
   }
-  // Each team's next match (earliest first, a match being played counts), and its Bzzoiro event.
-  const ours: Upcoming[] = claim.matches || [];
-  const todo: { m: Upcoming; eid: number }[] = [];
-  const seen = new Set<string>();
-  for (const m of ours) {
-    if (seen.has(m.home) && seen.has(m.away)) continue;
-    const e = events.find((x) => Math.abs(Date.parse(x.event_date) - Date.parse(m.kickoff)) <= 15 * 60e3
-      && sameTeam(x.home_team, m.home) && sameTeam(x.away_team, m.away));
-    if (!e) continue;
-    seen.add(m.home); seen.add(m.away);
-    todo.push({ m, eid: e.id });
-  }
-  const unavailable: Record<string, unknown> = {}, lineups: Record<string, unknown> = {};
-  const now = new Date().toISOString();
-  for (let i = 0; i < todo.length; i += 5) { // five at a time
-    const got = await Promise.all(todo.slice(i, i + 5).map(async (t) => ({ ...t, l: await bz(`/events/${t.eid}/lineups/`) })));
-    for (const { m, l } of got) {
-      const u = l.unavailable_players || {};
-      for (const [team, side] of [[m.home, "home"], [m.away, "away"]] as const) {
-        if (!unavailable[team]) {
-          unavailable[team] = { m: m.id, at: l.updated_at || now,
-            p: (u[side] || []).map((p: BzPlayer) => ({ n: p.name, k: p.short_name, s: p.status, r: p.reason })) };
+  const found = ours.map((m) => ({ m, e: events.find((x) => Math.abs(Date.parse(x.event_date) - Date.parse(m.kickoff)) <= 15 * 60e3
+    && sameTeam(x.home_team, m.home) && sameTeam(x.away_team, m.away)) })).filter((x) => x.e) as { m: Ours; e: BzEvent }[];
+
+  const nowIso = new Date().toISOString();
+  const unavailable: Record<string, unknown> = {};
+  const done = new Set<string>(); // teams whose next match has given their injuries
+  const rows = await pool(found.map(({ m, e }) => async () => {
+    const pre = m.state === "pre";
+    const data: Record<string, unknown> = { e: e.id };
+    const [l, odds, stats, ps] = await Promise.all([
+      soft(`/events/${e.id}/lineups/`),
+      pre ? soft(`/events/${e.id}/odds/`) : null,
+      pre ? null : soft(`/events/${e.id}/stats/`),
+      pre ? null : soft(`/events/${e.id}/player-stats/`),
+    ]);
+    // Before the match: players' Bzzoiro ratings (0-100) and market values, once a day per match.
+    let pv: Record<string, [number | null, number | null]> | null = null;
+    if (pre && (!m.pat || Date.now() - Date.parse(m.pat) > 20 * 3600e3)) {
+      const lists = await Promise.all([e.home_team_id, e.away_team_id].map((t) => soft(`/players/?team_id=${t}&limit=100`)));
+      if (lists.every(Boolean)) {
+        pv = {};
+        for (const p of lists.flatMap((x) => x.results || [])) {
+          const r = num(p.rating), mv = num(p.market_value_eur);
+          if (r != null || mv != null) pv[p.id] = [r, mv];
         }
-        const x = l.lineups?.[side];
-        if (!lineups[team] && x?.players?.length === 11) {
-          const pl = (p: BzPlayer) => ({ n: p.name, k: p.short_name, no: p.jersey_number ?? null, pos: p.position || "",
-            ...(p.captain ? { cap: true } : {}) });
-          lineups[team] = { m: m.id, st: l.lineup_status || "predicted", f: x.formation || "", c: x.confidence ?? null,
-            x: x.players.map(pl), b: (x.substitutes || []).map(pl) };
-        }
+        data.pv = pv; data.pat = nowIso;
       }
+    }
+    if (l) {
+      const pl = (p: BzPlayer) => ({ id: p.id, n: p.name, k: p.short_name, no: p.jersey_number ?? null, pos: p.position || "",
+        ...(p.captain ? { cap: true } : {}) });
+      const side = (s: "home" | "away") => {
+        const x = l.lineups?.[s];
+        return x?.players?.length === 11 ? { f: x.formation || "", c: x.confidence ?? null, x: x.players.map(pl), b: (x.substitutes || []).map(pl) } : null;
+      };
+      const home = side("home"), away = side("away");
+      if (home && away) data.lu = { st: l.lineup_status || "predicted", home, away };
+    }
+    const mk = preds.get(e.id);
+    if (mk) {
+      data.pred = { h: num(mk.match_result?.prob_home), d: num(mk.match_result?.prob_draw), a: num(mk.match_result?.prob_away),
+        o25: num(mk.over_under?.prob_over_25), btts: num(mk.btts?.prob_yes), xh: num(mk.expected_goals?.home),
+        xa: num(mk.expected_goals?.away), sc: mk.score?.most_likely || null };
+    }
+    if (odds?.odds) {
+      const o = odds.odds;
+      data.odds = { h: num(o.home_win), d: num(o.draw), a: num(o.away_win), o25: num(o.over_25_goals), u25: num(o.under_25_goals),
+        by: num(o.btts_yes), bn: num(o.btts_no), at: odds.last_update_at || nowIso };
+    }
+    if (stats?.stats?.home) {
+      const pick = (s: Record<string, unknown>) => Object.fromEntries(STAT_KEYS.map((k) => [k, num(s?.[k])]));
+      if (STAT_KEYS.some((k) => num(stats.stats.home[k]) != null)) data.st = { home: pick(stats.stats.home), away: pick(stats.stats.away) };
+      if (stats.momentum?.length) data.mom = stats.momentum.map((x: { m: number; v: number }) => [x.m, x.v]);
+    }
+    if (ps?.player_stats?.length) {
+      // After/while the match: each player's BSD match rating (0-10), market value, goals, assists.
+      data.ps = Object.fromEntries(ps.player_stats.map((p: any) =>
+        [p.player_id, [num(p.bsd_rating) ?? num(p.rating), num(p.market_value_eur), num(p.goals) || 0, num(p.goal_assist) || 0, num(p.minutes_played)]]));
+    }
+    return { m, l, data, final: e.status === "finished" && !!data.st };
+  }));
+  // Injuries/suspensions: each team's next match not yet over (rows are earliest first).
+  for (const { m, l } of rows) {
+    if (!l || m.state === "post") continue;
+    const u = l.unavailable_players || {};
+    for (const [team, side] of [[m.home, "home"], [m.away, "away"]] as const) {
+      if (done.has(team)) continue;
+      done.add(team);
+      unavailable[team] = { m: m.id, at: l.updated_at || nowIso,
+        p: (u[side] || []).map((p: BzPlayer) => ({ n: p.name, k: p.short_name, s: p.status, r: p.reason })) };
     }
   }
   // Keep the last good data if Bzzoiro returned nothing usable this time.
-  if (!Object.keys(unavailable).length) return `no matches found (${events.length} Bzzoiro events)`;
-  await rpc("team_extras_save", { p_unavailable: unavailable, p_lineups: lineups });
-  return `${Object.keys(unavailable).length} teams, ${Object.keys(lineups).length} lineups`;
+  if (!rows.length) return `${full ? "full" : "near"}: no matches found (${events.length} Bzzoiro events)`;
+  await rpc("team_extras_save", { p_unavailable: unavailable, p_matches: rows.map((r) => ({ id: r.m.id, data: r.data, final: r.final })),
+    p_full: full && Object.keys(unavailable).length > 0 });
+  return `${full ? "full" : "near"}: ${rows.length} matches, ${rows.filter((r) => r.data.lu).length} lineups, `
+    + `${Object.keys(unavailable).length} teams, ${calls} Bzzoiro calls`;
 }
 
 Deno.serve(async () => {
