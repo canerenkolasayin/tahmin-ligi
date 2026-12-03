@@ -6,8 +6,8 @@
 //     sends each player their own result.
 //   * team and match pages: when team_extras_claim() says so (every 6 hours for every match in the
 //     next 10 days; every 5 minutes for matches about to start, being played or just finished), it
-//     fetches from Bzzoiro the injuries/suspensions, lineups, player ratings and market values, the
-//     model's prediction, odds, and live stats and momentum, and saves them with team_extras_save().
+//     fetches from Bzzoiro the injuries/suspensions, lineups, player ratings and market values, and
+//     live stats and momentum, and saves them with team_extras_save().
 // Phones whose push address no longer works are forgotten. Calling it when nothing is due does nothing.
 //
 // Secrets (Edge Functions > Secrets): VAPID_PRIVATE_KEY, and BZZOIRO_KEY for the team pages.
@@ -157,12 +157,9 @@ async function teamExtras(): Promise<string> {
   const from = day(Math.min(...ks) - 864e5), to = day(Math.max(...ks) + 864e5);
   const leagues = [...new Set(ours.map((m) => (m.comp === "ucl" ? 7 : 11)))]; // 11 = Süper Lig, 7 = Champions League
   const events: BzEvent[] = [];
-  const preds = new Map<number, any>();
   for (const league of leagues) {
     const j = await bz(`/events/?league=${league}&date_from=${from}&date_to=${to}`);
     events.push(...(j.results || []));
-    const p = await soft(`/predictions/?league=${league}&date_from=${from}&date_to=${to}`);
-    for (const x of p?.results || []) if (x.event?.id) preds.set(x.event.id, x.markets);
   }
   const found = ours.map((m) => ({ m, e: events.find((x) => Math.abs(Date.parse(x.event_date) - Date.parse(m.kickoff)) <= 15 * 60e3
     && sameTeam(x.home_team, m.home) && sameTeam(x.away_team, m.away)) })).filter((x) => x.e) as { m: Ours; e: BzEvent }[];
@@ -173,9 +170,8 @@ async function teamExtras(): Promise<string> {
   const rows = await pool(found.map(({ m, e }) => async () => {
     const pre = m.state === "pre";
     const data: Record<string, unknown> = { e: e.id };
-    const [l, odds, stats, ps] = await Promise.all([
+    const [l, stats, ps] = await Promise.all([
       soft(`/events/${e.id}/lineups/`),
-      pre ? soft(`/events/${e.id}/odds/`) : null,
       pre ? null : soft(`/events/${e.id}/stats/`),
       pre ? null : soft(`/events/${e.id}/player-stats/`),
     ]);
@@ -201,17 +197,6 @@ async function teamExtras(): Promise<string> {
       };
       const home = side("home"), away = side("away");
       if (home && away) data.lu = { st: l.lineup_status || "predicted", home, away };
-    }
-    const mk = preds.get(e.id);
-    if (mk) {
-      data.pred = { h: num(mk.match_result?.prob_home), d: num(mk.match_result?.prob_draw), a: num(mk.match_result?.prob_away),
-        o25: num(mk.over_under?.prob_over_25), btts: num(mk.btts?.prob_yes), xh: num(mk.expected_goals?.home),
-        xa: num(mk.expected_goals?.away), sc: mk.score?.most_likely || null };
-    }
-    if (odds?.odds) {
-      const o = odds.odds;
-      data.odds = { h: num(o.home_win), d: num(o.draw), a: num(o.away_win), o25: num(o.over_25_goals), u25: num(o.under_25_goals),
-        by: num(o.btts_yes), bn: num(o.btts_no), at: odds.last_update_at || nowIso };
     }
     if (stats?.stats?.home) {
       const pick = (s: Record<string, unknown>) => Object.fromEntries(STAT_KEYS.map((k) => [k, num(s?.[k])]));
