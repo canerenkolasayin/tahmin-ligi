@@ -126,40 +126,8 @@ try {
   console.warn(`Champions League sync skipped: ${err.message}`);
 }
 
-// ---------- Team extras: squads (ESPN) ----------
-// Optional: a failure is logged and never stops the score sync.
-const metaRow = async (key) => {
-  if (DRY_RUN) return null;
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/meta?key=eq.${key}&select=value`, { headers: { apikey: KEY } });
-  return r.ok ? ((await r.json())[0] || {}).value ?? null : null;
-};
-const olderThan = async (key, minutes) => { const v = await metaRow(key); return !v || Date.now() - Date.parse(v) > minutes * 60e3; };
-
-// Injuries/suspensions and lineups (Bzzoiro) moved to the Supabase Edge Function (push.sql:
-// team_extras_claim), which Supabase Cron runs on time; GitHub's schedule can skip an hour.
-
-// Squads: ESPN's roster for every team in the app. Refreshed once a day; the page asks for one
-// team's squad at a time (get_team_extra), so this never weighs on the main data.
-if (await olderThan("squads_at", 20 * 60)) {
-  try {
-    const tslIds = new Set(tsl.flatMap((m) => [m.homeId, m.awayId]));
-    const squads = {};
-    for (const [team, id] of Object.entries(teamIds)) {
-      const league = tslIds.has(id) ? "tur.1" : "uefa.champions";
-      try {
-        const j = await getJson(`${ESPN}/site/v2/sports/soccer/${league}/teams/${id}/roster`);
-        squads[team] = (j.athletes || []).map((a) => ({
-          n: a.displayName, no: a.jersey || "", p: (a.position && (a.position.abbreviation || a.position.name)) || "",
-          age: a.age || null, c: (a.citizenship || a.citizenshipCountry?.abbreviation || ""),
-        }));
-      } catch (e) { console.warn(`Squad ${team}: ${e.message}`); }
-    }
-    if (DRY_RUN) console.log("[dry run] squads:", Object.keys(squads).length, "teams");
-    else await upsert("meta", [{ key: "squads", value: JSON.stringify(squads) }, { key: "squads_at", value: now }]);
-    console.log(`Squads: ${Object.keys(squads).length} teams.`);
-  } catch (err) {
-    console.warn(`Squad sync skipped: ${err.message}`);
-  }
-}
+// Injuries/suspensions and everything on the match pages (lineups, ratings, prediction, odds,
+// stats) come from Bzzoiro through the Supabase Edge Function (push.sql: team_extras_claim), which
+// Supabase Cron runs on time; GitHub's schedule can skip an hour.
 
 await upsert("meta", [{ key: "team_ids", value: JSON.stringify(teamIds) }, { key: "synced_at", value: now }]);

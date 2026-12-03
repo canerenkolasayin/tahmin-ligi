@@ -268,11 +268,38 @@ grant execute on function public.push_summary_claim() to service_role;
 -- The Edge Function reads the same data as the page to work out the points.
 grant execute on function public.get_state() to service_role;
 
--- ---------- Team pages: injuries and lineups (Bzzoiro) ----------
--- The Edge Function refreshes them every 6 hours, and on every run (every 5 minutes) while a match
--- kicks off within 2 hours or kicked off less than 15 minutes ago, so the official XI (published
--- about an hour before kickoff) replaces the prediction quickly. meta 'unavailable_at' is the time
--- of the last refresh.
+-- ---------- Injuries (team pages) and match pages (Bzzoiro) ----------
+-- match_extras: one row per match with what the match page shows (data, written only by the Edge
+-- Function): lineups with player ratings and market values, the model's prediction, odds, stats
+-- and momentum. final = the match is over and its stats are in, so it is not fetched again.
+create table if not exists public.match_extras (
+  match_id   text primary key,
+  data       jsonb not null default '{}'::jsonb,
+  final      boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table public.match_extras enable row level security;  -- no policies: functions only
+
+-- Every 6 hours a full refresh (every match in the next 10 days). On top of that, on every run
+-- (every 5 minutes) while a match kicks off within 2 hours, is being played, or ended without its
+-- final stats yet, a near refresh of just those matches: the official XI (out about an hour before
+-- kickoff), then live stats and momentum. meta 'unavailable_at' = last refresh of any kind,
+-- 'extras_full_at' = last full one.
+create or replace function public._extras_near()
+returns setof text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select m.id from matches m
+   where m.comp in ('tsl', 'ucl')
+     and m.kickoff between now() - interval '5 hours' and now() + interval '2 hours'
+     and (m.state <> 'post' or m.kickoff > now() - interval '4 hours')
+     and not exists (select 1 from match_extras x where x.match_id = m.id and x.final);
+$$;
+revoke all on function public._extras_near() from public, anon, authenticated;
+
 create or replace function public._extras_due()
 returns boolean
 language sql
@@ -281,16 +308,15 @@ security definer
 set search_path = public
 as $$
   select coalesce((select value::timestamptz from meta where key = 'unavailable_at'), '-infinity'::timestamptz)
-         < now() - case when exists (select 1 from matches
-                                      where state <> 'post'
-                                        and kickoff between now() - interval '15 minutes' and now() + interval '2 hours')
+         < now() - case when exists (select 1 from _extras_near())
                         then interval '4 minutes' else interval '5 hours 50 minutes' end;
 $$;
 revoke all on function public._extras_due() from public, anon, authenticated;
 
 -- Called by the Edge Function: if a refresh is due, marks it as started (so overlapping runs don't
--- both do it) and returns the matches to look up: not over yet, kicked off within the last 3 hours
--- or in the next 10 days, earliest first. Returns null when nothing is due.
+-- both do it) and returns { full, matches }: for a full refresh every match not finished-and-fetched
+-- from 5 hours ago to 10 days ahead, otherwise only the near ones. Each match carries its state and
+-- when its players' ratings were last fetched (pat). Returns null when nothing is due.
 create or replace function public.team_extras_claim()
 returns json
 language plpgsql
@@ -298,21 +324,36 @@ volatile
 security definer
 set search_path = public
 as $$
+declare
+  v_full boolean;
+  v_now text := to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
 begin
   perform 1 from meta where key = 'unavailable_at' for update;
   if not _extras_due() then return null; end if;
-  insert into meta (key, value) values ('unavailable_at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
-  on conflict (key) do update set value = excluded.value;
-  return json_build_object('matches',
-    (select coalesce(json_agg(json_build_object('id', id, 'home', home, 'away', away, 'kickoff', kickoff) order by kickoff, id), '[]'::json)
-       from matches
-      where comp in ('tsl', 'ucl') and state <> 'post'
-        and kickoff > now() - interval '3 hours' and kickoff < now() + interval '10 days'));
+  v_full := coalesce((select value::timestamptz from meta where key = 'extras_full_at'), '-infinity'::timestamptz)
+            < now() - interval '5 hours 50 minutes';
+  insert into meta (key, value) values ('unavailable_at', v_now) on conflict (key) do update set value = excluded.value;
+  if v_full then
+    insert into meta (key, value) values ('extras_full_at', v_now) on conflict (key) do update set value = excluded.value;
+  end if;
+  return json_build_object('full', v_full, 'matches',
+    (select coalesce(json_agg(json_build_object('id', m.id, 'home', m.home, 'away', m.away, 'kickoff', m.kickoff,
+                                                'state', m.state, 'comp', m.comp, 'pat', x.data ->> 'pat')
+                              order by m.kickoff, m.id), '[]'::json)
+       from matches m left join match_extras x on x.match_id = m.id
+      where m.comp in ('tsl', 'ucl') and not coalesce(x.final, false)
+        and (m.id in (select _extras_near())
+             or (v_full and m.state <> 'post' and m.kickoff > now() - interval '5 hours' and m.kickoff < now() + interval '10 days'))));
 end
 $$;
 
--- Called by the Edge Function with the new data: team -> injuries, team -> lineup.
-create or replace function public.team_extras_save(p_unavailable jsonb, p_lineups jsonb)
+-- Called by the Edge Function with the new data.
+--   p_unavailable: team -> injuries for its next match (a full refresh replaces the list, a near
+--                  one updates only the teams it looked at);
+--   p_matches: [{ id, data, final }]; data is merged into the stored row key by key, so a run that
+--              didn't fetch something (odds once a match has started) keeps the earlier copy.
+drop function if exists public.team_extras_save(jsonb, jsonb);
+create or replace function public.team_extras_save(p_unavailable jsonb, p_matches jsonb, p_full boolean)
 returns void
 language plpgsql
 volatile
@@ -320,17 +361,44 @@ security definer
 set search_path = public
 as $$
 begin
-  if jsonb_typeof(p_unavailable) <> 'object' or jsonb_typeof(p_lineups) <> 'object' then
+  if jsonb_typeof(p_unavailable) <> 'object' or jsonb_typeof(p_matches) <> 'array' then
     raise exception 'bad input';
   end if;
-  insert into meta (key, value) values ('unavailable', p_unavailable::text), ('lineups', p_lineups::text)
+  insert into meta (key, value)
+  values ('unavailable', case when p_full then p_unavailable
+                              else coalesce((select value::jsonb from meta where key = 'unavailable'), '{}'::jsonb) || p_unavailable end::text)
   on conflict (key) do update set value = excluded.value;
+  insert into match_extras (match_id, data, final, updated_at)
+  select x ->> 'id', coalesce(x -> 'data', '{}'::jsonb), coalesce((x ->> 'final')::boolean, false), now()
+    from jsonb_array_elements(p_matches) x
+   where x ->> 'id' in (select id from matches)
+  on conflict (match_id) do update
+     set data = match_extras.data || excluded.data,
+         final = match_extras.final or excluded.final,
+         updated_at = now();
 end
 $$;
 revoke all on function public.team_extras_claim() from public, anon, authenticated;
-revoke all on function public.team_extras_save(jsonb, jsonb) from public, anon, authenticated;
+revoke all on function public.team_extras_save(jsonb, jsonb, boolean) from public, anon, authenticated;
 grant execute on function public.team_extras_claim() to service_role;
-grant execute on function public.team_extras_save(jsonb, jsonb) to service_role;
+grant execute on function public.team_extras_save(jsonb, jsonb, boolean) to service_role;
+
+-- The match page: everything stored for one match.
+create or replace function public.get_match_extra(p_match text)
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select json_build_object('data', data, 'final', final, 'at', updated_at) from match_extras where match_id = p_match;
+$$;
+revoke all on function public.get_match_extra(text) from public;
+grant execute on function public.get_match_extra(text) to anon, authenticated;
+
+-- Team pages no longer show a squad or lineup (the XI is on the match page).
+drop function if exists public.get_team_extra(text);
+delete from public.meta where key in ('lineups', 'squads', 'squads_at');
 
 -- Supabase Cron: every 5 minutes. Calls the Edge Function only when a reminder, a summary or a
 -- team-page refresh is due.
@@ -375,4 +443,5 @@ select cron.schedule('tahmin-push', '*/5 * * * *', 'select public.push_tick()');
 --   select player_id, left(endpoint, 40), created_at from push_subs;   -- who has notifications on
 --   select * from push_sent order by at desc limit 10;                 -- reminders sent
 --   select * from _push_due();                                         -- reminders due right now
---   select value from meta where key = 'unavailable_at';               -- last injury/lineup refresh
+--   select value from meta where key = 'unavailable_at';               -- last injury/match refresh
+--   select match_id, final, updated_at from match_extras order by updated_at desc limit 10;
