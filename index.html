@@ -226,7 +226,10 @@ a.btn{text-decoration:none;display:inline-block}
 @media(max-width:400px){.pd{width:26px;height:26px;font-size:12px}.pnm{font-size:10.5px}}
 @media (max-width:400px){.tprow{gap:6px;font-size:13px}.tptitle{gap:10px}.tl-big{width:44px!important;height:44px!important}}
 /* Season chart */
-.chart{position:relative;touch-action:pan-y;align-self:flex-start;max-width:100%}
+/* Holding a finger on the chart reads the week's numbers, so it must not start a text selection,
+   the iOS callout menu or the tap highlight. */
+.chart{position:relative;touch-action:pan-y;align-self:flex-start;max-width:100%;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .chart svg{display:block;max-width:100%;height:auto}
 .chart .cg{stroke:var(--line);stroke-width:1}
 .chart .ch{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
@@ -535,7 +538,7 @@ const POOLS=[["exact","Tam skor",250],["winner","Kazanan",200],["ou","Üst/Alt 2
 const SHORT={exact:"TS",winner:"K",btts:"KG",ou:"Ü/A"};
 /* Joker maç (see schema.sql): from this Süper Lig week on, each week's joker match counts double. */
 const JOKER_FROM_WEEK=14;
-const TABS=[["predict","Süper Lig Tahmin"],["ucl","Şampiyonlar Ligi Tahmin"],["live","Canlı tablo"],["standings","Puan Tablosu"],["league","Liglerin Puan Tablosu"]];
+const TABS=[["predict","Süper Lig Tahmin"],["ucl","Şampiyonlar Ligi Tahmin"],["live","Canlı tablo"],["standings","Ekibin Puan Tablosu"],["league","Liglerin Puan Tablosu"]];
 
 const S={matches:[],ucl:[],uclTable:[],uclWeek:null,trTeams:new Set(),weekEnds:[],players:[],picks:{},submitted:new Set(),syncedAt:null,skew:0,loaded:false,slow:false,error:false,
   me:null,pin:null,tab:"predict",week:null,drafts:{},saving:false,loginFor:null,pinErr:"",busy:false,toast:"",toastErr:false};
@@ -1150,7 +1153,7 @@ function periodsView(B){
   return h("section",{class:"panel"},h("h2",{},"İki haftalık dönemler"),
     h("div",{class:"tablewrap"},h("table",{class:"periods"},
       h("thead",{},h("tr",{},h("th",{class:"l"},"Dönem"),S.players.map(p=>h("th",{class:p.id===S.me?"mine":null,text:p.short})))),
-      h("tbody",{},periods.slice().reverse().map(pr=>{const v=B.per[pr]||{},best=Math.max(0,...S.players.map(p=>v[p.id]||0));
+      h("tbody",{},periods.map(pr=>{const v=B.per[pr]||{},best=Math.max(0,...S.players.map(p=>v[p.id]||0));
         const live=[...S.matches,...S.ucl].some(m=>periodOf(weekBucket(m))===pr&&!isFinal(m)&&m.state!=="post");
         return h("tr",{class:"sum"},h("td",{class:"l"},`${pr}–${pr+1}. Hf`,live?h("small",{class:"muted"},"devam ediyor"):null),cells(v,best))})))),
     h("p",{class:"small muted",style:"margin:0"},"Her satır iki haftalık bir dönemin toplam puanı; camgöbeği kutudaki rakam o dönemin birincisi. Devam eden dönemde canlı maçların puanları da gösterilir."))}
@@ -1225,6 +1228,9 @@ function seasonChart(B){
     tip.innerHTML=`<b>${xs[i]}. hafta${doneWeeks().includes(xs[i])?" sonu":" (devam ediyor)"}</b>`+rows.map(o=>`<div><i style="background:${SERIES[o.k%SERIES.length]}"></i>${esc(o.p.short)} <span>${esc(fmtBig(o.v))}</span> <small>+${esc(fmtBig(o.wv))}</small></div>`).join("");
     tip.style.display="block";const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,X(i)+10),W-tw)+"px";if(X(i)+10+tw>W)tip.style.left=Math.max(0,X(i)-tw-10)+"px"};
   box.addEventListener("pointermove",show);box.addEventListener("pointerdown",show);
+  // A long press would otherwise open the browser's context menu (Android) over the chart.
+  box.addEventListener("contextmenu",e=>e.preventDefault());
+  box.addEventListener("selectstart",e=>e.preventDefault());
   box.addEventListener("pointerleave",()=>{tip.style.display="none";const l=box.querySelector("#chx");if(l)l.style.display="none"});
   // Graph only (by request): each line is named at its end, and hovering/tapping shows the week's
   // numbers. A screen-reader summary of the totals stays in the chart's label.
