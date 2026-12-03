@@ -270,6 +270,8 @@ grant execute on function public.get_state() to service_role;
 
 -- ---------- Injuries (team pages) and match pages (Bzzoiro) ----------
 -- The match_extras table (one row per match for the match page) is created in schema.sql.
+-- Odds and Bzzoiro's predictions are no longer shown: drop the copies saved earlier.
+update public.match_extras set data = data - 'odds' - 'pred' where data ?| array['odds', 'pred'];
 
 -- Every 6 hours a full refresh (every match in the next 10 days). On top of that, on every run
 -- (every 5 minutes) while a match kicks off within 2 hours, is being played, or ended without its

@@ -160,21 +160,18 @@ a.btn{text-decoration:none;display:inline-block}
 .mdh .state{font-size:13px}
 .mcards>.mdh:first-child{margin-top:0}
 .mcard{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.mcard.match[data-match]{padding:14px 22px}
+.mcard .mgo{right:5px}
 .mcard.match:first-child{border-top:1px solid var(--line)}
 .mcard.jok{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.mcard .fixture{align-items:start}
-.mcard .score{margin-top:6px}
-.tcol{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;text-align:center;font-family:var(--display);font-weight:600;font-size:19px;line-height:1.05}
+.mcard .fixture{align-items:start;gap:10px}
+.mcard .score{margin-top:10px}
+.tcol{display:flex;flex-direction:column;gap:6px;min-width:0;font-family:var(--display);font-weight:600;font-size:19px;line-height:1.05}
+.tcol.th{align-items:flex-start;text-align:left}
+.tcol.ta{align-items:flex-end;text-align:right}
 .tcol .tn{overflow-wrap:anywhere}
-.tl.tl-c{width:34px;height:34px}
-.mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.oc{display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-.oc i{font-style:normal;font-weight:500;color:var(--muted);font-size:12px}
-.oc.fav{color:var(--accent)}
-.oc.hit{border-color:var(--good)}
-.mbot{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.mbot b{color:var(--ink);font-family:var(--display);font-size:15px}
-.mbl{font-size:11px;font-weight:700;letter-spacing:.04em;border:1px solid var(--line);border-radius:5px;padding:3px 5px;line-height:1}
+.tl.tl-c{width:52px;height:52px}
+.tl.ini.tl-c{font-size:15px}
 /* A whole match row opens its match page; the "›" on its right edge says so. */
 .match[data-match]{position:relative;padding-right:26px}
 .mgo{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:24px;line-height:1;color:var(--muted);pointer-events:none}
@@ -190,19 +187,8 @@ a.btn{text-decoration:none;display:inline-block}
 .pd .rt{position:absolute;left:-13px;top:-7px;min-width:22px;height:15px;padding:0 3px;border-radius:4px;font-style:normal;font-size:9.5px;font-weight:800;
   display:flex;align-items:center;justify-content:center;background:#5b6474;color:#fff;box-shadow:0 0 0 1.5px #0f5a3c}
 .rt.r4{background:#1f9d55}.rt.r3{background:#6aa84f}.rt.r2{background:#c9a227;color:#1a1a1a}.rt.r1{background:#d0603a}
-.pmv{font-size:10px;color:rgba(255,255,255,.75);line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .pg{font-size:10px;line-height:1}
 .bp .rt{position:static;box-shadow:none;margin-left:2px}
-.bp small{color:var(--muted);font-size:11px}
-.prtab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px 12px;align-items:center;font-size:14px}
-.prtab .hd{font-size:12px;color:var(--muted);letter-spacing:.03em}
-.prtab .hit{font-weight:700;color:var(--good)}
-.prbar{display:flex;align-items:center;gap:8px}
-.prtrack{flex:1;min-width:0;height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
-.prbar i{display:block;height:100%;border-radius:4px;background:var(--accent)}
-.prbar span{font-variant-numeric:tabular-nums;min-width:3.2em}
-.prtab .od{font-variant-numeric:tabular-nums;text-align:right}
-.prsep{grid-column:1/-1;border-top:1px solid var(--line)}
 .mom svg{display:block;width:100%;height:110px}
 .mom .mh{fill:var(--accent)}.mom .ma{fill:var(--muted)}
 .mom .mmid{stroke:var(--line);stroke-width:1}
@@ -433,11 +419,8 @@ tr.isme td.name::after{content:" (sen)";color:var(--muted);font-weight:400;font-
 .irow dd small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:2px}
 .periods td.l small::before{content:"· "}
 .periods td.l small{margin-left:4px}
-.periods tr.wk td{color:var(--muted);padding-top:8px;padding-bottom:8px}
-.periods tr.wk td.l{color:var(--ink)}
 .periods tr.sum td{font-weight:700;font-size:17px}
 .periods tr.sum td.l{font-family:var(--display);text-transform:capitalize;letter-spacing:.03em}
-.periods tbody+tbody tr:first-child td{border-top:2px solid var(--ink)}
 .periods th.mine,.periods td.mine{background:color-mix(in srgb,var(--chip) 70%,transparent)}
 th.per,td.per{background:color-mix(in srgb,var(--chip) 55%,transparent)}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
@@ -980,8 +963,9 @@ function matchRow(m,me){
     else under.push("Bu maç için tahmin yapmadın")}
   else if(me&&st)under.push(mine?"Tahminin kilitlendi":"Tahmin yapılmadı");
   // A team: logo above the name, then its form and known absentees.
-  const side=t=>{const l=logo(t);l.classList.add("tl-c");
-    return h("div",{class:"tcol"},l,h("span",{class:"tn",text:t}),formEl(t,kick(m)),eksEl(t,m))};
+  // Home team pinned to the card's left edge, away team to its right edge.
+  const side=(t,cls)=>{const l=logo(t);l.classList.add("tl-c");
+    return h("div",{class:"tcol "+cls},l,h("span",{class:"tn",text:t}),formEl(t,kick(m)),eksEl(t,m))};
   const myJoker=me&&!isUcl(m)&&jokerOf(me,m.week)===m.id;
   // The date/time and lock status are in the header above the card; inside it only the joker
   // (above the ":") and, once the match has started, its own status (live, full time, ...).
@@ -989,23 +973,11 @@ function matchRow(m,me){
   return h("div",{class:"match mcard"+(myJoker?" jok":""),"data-match":m.id},
     jt||live?h("div",{class:"meta"},h("span",{}),h("span",{class:"metac"},jt),h("span",{class:"metar"},live)):null,
     h("span",{class:"mgo","aria-hidden":"true"},"›"),
-    h("div",{class:"fixture"},side(m.home),center,side(m.away)),
-    under.length?h("div",{class:"under"},under):null,
-    oddsBar(m),botLine(m))
+    h("div",{class:"fixture"},side(m.home,"th"),center,side(m.away,"ta")),
+    under.length?h("div",{class:"under"},under):null)
 }
 /* Matches split by kickoff time (list is in kickoff order): one header per group. */
 function kickGroups(list){const out=[];list.forEach(m=>{const g=out[out.length-1];if(g&&g[0].kickoff===m.kickoff)g.push(m);else out.push([m])});return out}
-/* Under a match: the 1-X-2 odds (the favourite in cyan) and Bzzoiro's prediction. */
-function oddsBar(m){
-  const o=(S.odds||{})[m.id];if(!o||o.h==null||o.d==null||o.a==null)return null;
-  const low=Math.min(o.h,o.d,o.a),r=isFinal(m)?Math.sign(m.hs-m.as):null;
-  const chip=(l,v,res)=>h("span",{class:"oc"+(v===low?" fav":"")+(r===res?" hit":"")},h("i",{},l),v.toFixed(2));
-  return h("div",{class:"mods",title:"Bahis oranları (1: ev sahibi, X: beraberlik, 2: deplasman)"},chip("1",o.h,1),chip("X",o.d,0),chip("2",o.a,-1))}
-function botLine(m){
-  const p=(S.preds||{})[m.id];if(!p||(p.sc==null&&p.h==null))return null;
-  const pct=v=>v==null?"–":"%"+Math.round(v);
-  return h("div",{class:"mbot"},h("span",{class:"mbl"},"Bzzoiro"),p.sc?h("b",{},p.sc.replace("-","–")):null,
-    p.h!=null?h("span",{},`1 ${pct(p.h)} · X ${pct(p.d)} · 2 ${pct(p.a)}`):null)}
 async function savePicks(){
   const me=S.me;if(!me||S.saving)return;
   const changes=[];let incomplete=0;
@@ -1167,8 +1139,8 @@ function insightsView(){
   return h("section",{class:"panel"},h("h2",{},"Senin analizin"),
     h("div",{class:"ins one"},card(mine)),
     h("p",{class:"small muted",style:"margin:0"},`Sonuçlanmış ${mine.rows.length} tahmininden (Süper Lig ve Şampiyonlar Ligi). Bu analizi yalnızca sen görüyorsun. Güçlü yanı: grup ortalamasının en çok üstünde olduğun kategori (en az 5 maç). Maç sayısı arttıkça analiz daha anlamlı hale gelir.`))}
-/* Every two-week period from week 12 to the current one, newest first. Each period has a row for
-   its first week, its second week and their total; the period winner is marked on the total. */
+/* Every two-week period from week 12 to the current one, newest first: one row per period ("14–15. Hf")
+   with each player's total; the period winner is marked. The period still being played is labelled. */
 function periodsView(B){
   const lastW=Math.max(S.week||0,...Object.keys(B.wk).map(Number));
   const periods=[];for(let p=periodOf(12);p<=periodOf(lastW);p+=2)periods.push(p);
@@ -1177,13 +1149,11 @@ function periodsView(B){
     return h("td",{class:(best!=null&&x===best&&best>0?"best ":"")+(p.id===S.me?"mine":"")},h("span",{class:"pv"},fmtPts(x)))});
   return h("section",{class:"panel"},h("h2",{},"İki haftalık dönemler"),
     h("div",{class:"tablewrap"},h("table",{class:"periods"},
-      h("thead",{},h("tr",{},h("th",{class:"l"},"Hafta"),S.players.map(p=>h("th",{class:p.id===S.me?"mine":null,text:p.short})))),
-      periods.slice().reverse().map(pr=>{const v=B.per[pr]||{},best=Math.max(0,...S.players.map(p=>v[p.id]||0));
+      h("thead",{},h("tr",{},h("th",{class:"l"},"Dönem"),S.players.map(p=>h("th",{class:p.id===S.me?"mine":null,text:p.short})))),
+      h("tbody",{},periods.slice().reverse().map(pr=>{const v=B.per[pr]||{},best=Math.max(0,...S.players.map(p=>v[p.id]||0));
         const live=[...S.matches,...S.ucl].some(m=>periodOf(weekBucket(m))===pr&&!isFinal(m)&&m.state!=="post");
-        return h("tbody",{},
-          [pr,pr+1].map(w=>h("tr",{class:"wk"},h("td",{class:"l"},`${w}. Hafta`),cells(B.wk[w]||{},null))),
-          h("tr",{class:"sum"},h("td",{class:"l"},"Toplam",live?h("small",{class:"muted"},"Devam Ediyor"):null),cells(v,best)))}))),
-    h("p",{class:"small muted",style:"margin:0"},"Camgöbeği kutudaki rakam o dönemin birincisi. Devam eden dönemlerde canlı maçların puanları da gösterilir."))}
+        return h("tr",{class:"sum"},h("td",{class:"l"},`${pr}–${pr+1}. Hf`,live?h("small",{class:"muted"},"devam ediyor"):null),cells(v,best))})))),
+    h("p",{class:"small muted",style:"margin:0"},"Her satır iki haftalık bir dönemin toplam puanı; camgöbeği kutudaki rakam o dönemin birincisi. Devam eden dönemde canlı maçların puanları da gösterilir."))}
 
 /* ---------- Season stats: chart, achievements, awards ---------- */
 // One colour per player, in player order. Checked with the dataviz palette validator on the navy
@@ -1588,7 +1558,7 @@ function teamView(team){
 
 /* ---------- Match pages ----------
    Tapping a match row (anywhere but a score box) opens #match/<id>: both XIs on a pitch with each
-   player's rating and market value, Bzzoiro's prediction and the odds, momentum and team stats. The Edge Function
+   player's rating, the XI's value and the known absentees, then momentum and team stats. The Edge Function
    fills them (push.sql: match_extras); the page loads them when opened, every minute while live. */
 async function loadMatchExtra(id){
   S.mx=S.mx||{};const c=S.mx[id];if(c&&c.busy)return;
@@ -1603,24 +1573,28 @@ function ratingOf(x,p){
   const ps=x.ps&&x.ps[p.id],pv=x.pv&&x.pv[p.id],mv=(ps&&ps[1])||(pv&&pv[1])||null;
   if(x.ps){const v=ps&&ps[0];return {t:v!=null?v.toFixed(1):null,c:v==null?0:v>=8?4:v>=7?3:v>=6.3?2:1,mv,g:ps?ps[2]:0}}
   const v=pv&&pv[0];return {t:v!=null?String(v):null,c:v==null?0:v>=80?4:v>=70?3:v>=60?2:1,mv,g:0}}
-function lineupView(x,side,team){
+/* One team's XI on a pitch (rating badges, the XI's total market value), the bench, and the team's
+   known injured and suspended players for this match. */
+function lineupView(x,side,team,m){
   const lu=x.lu[side],rows=lineRows(lu);
   const xiVal=lu.x.reduce((s,p)=>s+(ratingOf(x,p).mv||0),0);
   const rt=r=>r.t?h("i",{class:"rt r"+r.c},r.t):null;
   const pl=(p,gk)=>{const r=ratingOf(x,p);
-    return h("div",{class:"pp"+(gk?" gk":""),title:[p.n,r.mv?money(r.mv):null].filter(Boolean).join(" · ")},
+    return h("div",{class:"pp"+(gk?" gk":""),title:p.n},
       h("span",{class:"pd"},p.no!=null?String(p.no):"–",rt(r),p.cap?h("i",{class:"cap",title:"Kaptan"},"K"):null),
       h("span",{class:"pnm",text:surname(p)}),
-      r.g?h("span",{class:"pg",title:r.g+" gol"},"⚽".repeat(Math.min(r.g,3))):null,
-      r.mv?h("span",{class:"pmv"},money(r.mv)):null)};
+      r.g?h("span",{class:"pg",title:r.g+" gol"},"⚽".repeat(Math.min(r.g,3))):null)};
+  const u=unavailOf(team),out=u&&u.m===m.id?u.p:null;
   return h("div",{class:"pitchwrap"},
     h("div",{class:"pitchhd"},h("b",{},team+(lu.f?" · "+lu.f:"")),xiVal?h("span",{class:"muted small"},"İlk 11 değeri "+money(xiVal)):null),
     h("div",{class:"pitch",role:"img","aria-label":team+": "+lu.x.map(p=>p.n).join(", ")},
       Object.assign(h("div",{class:"plines"}),{innerHTML:PITCH_SVG}),
       h("div",{class:"prows"},[...rows].reverse().map((r,i,a)=>h("div",{class:"prow"},r.map(p=>pl(p,i===a.length-1)))))),
     lu.b&&lu.b.length?h("div",{class:"bench"},h("span",{class:"muted small"},"Yedekler"),
-      h("div",{class:"benchl"},lu.b.map(p=>{const r=ratingOf(x,p);
-        return h("span",{class:"bp",title:p.n+(r.mv?" · "+money(r.mv):"")},h("i",{},p.no!=null?String(p.no):"–"),h("span",{text:surname(p)}),r.mv?h("small",{},money(r.mv)):null,rt(r))}))):null)}
+      h("div",{class:"benchl"},lu.b.map(p=>h("span",{class:"bp",title:p.n},h("i",{},p.no!=null?String(p.no):"–"),h("span",{text:surname(p)}),rt(ratingOf(x,p)))))):null,
+    out?h("div",{class:"bench"},h("span",{class:"muted small"},"Sakat ve cezalılar"),
+      out.length?h("div",{class:"eklist"},out.map(p=>h("div",{class:"ekrow"},(st=>h("span",{class:"ekst "+st.c},st.t))(statusOf(p)),h("b",{text:p.n||p.k}),h("span",{class:"muted"},reasonTr(p.r))))):
+        h("span",{class:"small"},"Bilinen eksik yok.")):null)}
 function momentumView(mom,home,away){
   const n=Math.max(90,...mom.map(d=>d[0])),mx=Math.max(1,...mom.map(d=>Math.abs(d[1])));
   const bars=mom.map(([mi,v])=>{const g=Math.abs(v)/mx*46;return `<rect class="${v>=0?"mh":"ma"}" x="${(mi-.9).toFixed(1)}" y="${(v>=0?50-g:50).toFixed(2)}" width=".8" height="${g.toFixed(2)}"/>`}).join("");
@@ -1638,21 +1612,6 @@ function statsView(st){
     const A=a||0,B=b||0,t=A+B;
     return h("div",{class:"str"},h("b",{},f(a)),h("span",{},l),h("b",{},f(b)),
       h("div",{class:"stb"},h("i",{class:A>B?"lead":"",style:`width:${t?A/t*100:50}%`}),h("i",{class:B>A?"lead":"",style:`width:${t?B/t*100:50}%`})))}))}
-function predView(m,x,loading){
-  const note=t=>h("p",{class:"small muted",style:"margin:0"},t);
-  // Odds and Bzzoiro's own prediction both show any time.
-  const o=(x&&x.odds)||(S.odds||{})[m.id]||{};
-  if(!(x&&x.pred)&&o.h==null)return note(loading?"Yükleniyor…":"Bu maç için henüz tahmin ve oran yok.");
-  const p=x&&x.pred||{},r=isFinal(m)?{res:Math.sign(m.hs-m.as),tot:m.hs+m.as,btts:m.hs>0&&m.as>0}:null;
-  const rows=[["Ev sahibi kazanır",p.h,o.h,r&&r.res>0],["Beraberlik",p.d,o.d,r&&r.res===0],["Deplasman kazanır",p.a,o.a,r&&r.res<0],null,
-    ["2,5 üst",p.o25,o.o25,r&&r.tot>2.5],["2,5 alt",p.o25!=null?100-p.o25:null,o.u25,r&&r.tot<2.5],null,
-    ["KG var",p.btts,o.by,r&&r.btts],["KG yok",p.btts!=null?100-p.btts:null,o.bn,r&&!r.btts]];
-  const extra=[p.xh!=null&&p.xa!=null?`Beklenen gol ${p.xh.toFixed(2)} – ${p.xa.toFixed(2)}`:null,p.sc?"en olası skor "+p.sc:null].filter(Boolean).join(" · ");
-  return [h("div",{class:"prtab"},h("span",{class:"hd"},r?"✓ = gerçekleşen":""),h("span",{class:"hd"},"Model"),h("span",{class:"hd od"},"Oran"),
-    rows.map(w=>w?[h("span",{class:w[3]?"hit":""},(w[3]?"✓ ":"")+w[0]),
-      h("span",{class:"prbar"},w[1]!=null?[h("span",{class:"prtrack"},h("i",{style:`width:${Math.max(1,w[1])}%`})),h("span",{},"%"+Math.round(w[1]))]:h("span",{class:"muted"},"–")),
-      h("span",{class:"od"},w[2]!=null?w[2].toFixed(2):"–")]:h("span",{class:"prsep"})).flat()),
-    note((extra?extra+". ":"")+"Model: Bzzoiro'nun maç tahmini. Oran: ondalık bahis oranı; ne kadar düşükse o sonuç o kadar beklenen.")]}
 function matchView(id){
   const m=[...S.matches,...S.ucl].find(x=>x.id===id);
   const back=h("button",{class:"link tpback",onclick:closePage},"‹ Geri");
@@ -1671,17 +1630,16 @@ function matchView(id){
     mine?h("div",{class:"mpsub"},"Tahminin "+mine.h+"–"+mine.a+(isJokerFor(S.me,m)?" · 🃏 ×2":"")):null);
   const lineups=h("section",{class:"panel"},h("h2",{},x&&x.lu&&x.lu.st==="confirmed"?"İlk 11":"Muhtemel İlk 11"),
     loading?note("Yükleniyor…"):!x||!x.lu?note("Kadrolar henüz yok. Bzzoiro'nun tahmini kadrosu maçtan birkaç gün önce, resmi kadro maçtan yaklaşık bir saat önce gelir."):
-    [h("div",{class:"pitches"},lineupView(x,"home",m.home),lineupView(x,"away",m.away)),
+    [h("div",{class:"pitches"},lineupView(x,"home",m.home,m),lineupView(x,"away",m.away,m)),
      note((x.lu.st==="confirmed"?"Resmi kadrolar":"Bzzoiro'nun tahmini; resmi kadro maçtan önce açıklanır")+". Rozetteki puan: "+
-       (x.ps?"maçtaki reyting (BSD, 0–10)":"oyuncu reytingi (0–100)")+"; altındaki rakam piyasa değeri.")]);
-  const pred=h("section",{class:"panel"},h("h2",{},"Tahmin ve oranlar"),predView(m,x,loading));
+       (x.ps?"maçtaki reyting (BSD, 0–10)":"oyuncu reytingi (0–100)")+". Eksik listesi bilinen eksiklerdir, eksik olabilir.")]);
   const flow=h("section",{class:"panel"},h("h2",{},"Maçın gidişi"),
     x&&x.mom?momentumView(x.mom,m.home,m.away):null,
     x&&x.st?statsView(x.st):null,
     !x||(!x.mom&&!x.st)?note(m.state==="pre"?"Momentum ve istatistikler maç başlayınca gelir.":loading?"Yükleniyor…":"Bu maç için istatistik yok."):
       isLive(m)?note("Maç sürerken birkaç dakikada bir güncellenir."):null);
   const src=c&&c.r&&c.r.at?h("p",{class:"small muted",style:"margin:0;text-align:center"},"Kaynak: Bzzoiro · "+fmtShort.format(new Date(c.r.at))+" güncellemesi"):null;
-  return h("div",{style:"display:flex;flex-direction:column;gap:12px"},head,...(m.state==="pre"?[lineups,pred,flow]:[flow,lineups,pred]),src)}
+  return h("div",{style:"display:flex;flex-direction:column;gap:12px"},head,...(m.state==="pre"?[lineups,flow]:[flow,lineups]),src)}
 /* An XI on a pitch: rows from the formation (goalkeeper at the bottom, attack up), players in
    Bzzoiro's order (goalkeeper, then each line). Falls back to grouping by position. */
 function lineRows(lu){
@@ -1713,8 +1671,6 @@ function applyState(st,cached){
     S.uclTable=Array.isArray(st.ucl_table)?st.ucl_table:[];
     S.teamIds=st.team_ids&&typeof st.team_ids==="object"?st.team_ids:{};
     S.unavail=st.unavailable&&typeof st.unavailable==="object"?st.unavailable:{};
-    S.odds=st.odds&&typeof st.odds==="object"?st.odds:{};
-    S.preds=st.preds&&typeof st.preds==="object"?st.preds:{};
     // Jokers: week -> {player: match} once that match's day has locked; week -> Set of players
     // who have picked a joker that is still hidden.
     S.jokers={};(st.jokers||[]).forEach(x=>{if(x.p)(S.jokers[x.w]=S.jokers[x.w]||{})[x.p]=x.m});

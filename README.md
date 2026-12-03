@@ -12,7 +12,7 @@ joker match, and follow live tables, team pages and match pages.
 | Database | `schema.sql`, `push.sql`, `live-sync.sql` (Supabase) | Tables and the functions the page calls. PINs, prediction locks and hiding others' picks are enforced here. |
 | Scores and fixtures | `sync.mjs`, `.github/workflows/sync.yml` | GitHub Actions, every 10 minutes 09:00–22:59 UTC: ESPN fixtures, scores, Champions League table, team ids. |
 | Live scores | `live-sync.sql` | Supabase Cron, every 30 seconds while a match is on. |
-| Notifications and Bzzoiro data | `push.sql`, `supabase/functions/push-reminders/index.ts` | Supabase Cron every 5 minutes calls the Edge Function when something is due: pre-match reminders, the weekly summary, and injuries, lineups, ratings, prediction, odds and stats from [Bzzoiro](https://sports.bzzoiro.com) (every 6 hours, every 5 minutes around kickoff). |
+| Notifications and Bzzoiro data | `push.sql`, `supabase/functions/push-reminders/index.ts` | Supabase Cron every 5 minutes calls the Edge Function when something is due: pre-match reminders, the weekly summary, and injuries, lineups, ratings, market values and stats from [Bzzoiro](https://sports.bzzoiro.com) (every 6 hours, every 5 minutes around kickoff). |
 
 Predictions lock per match day (Istanbul date) at that day's first kickoff.
 
@@ -35,7 +35,7 @@ Predictions lock per match day (Istanbul date) at that day's first kickoff.
 - The weekly summary in the Edge Function has a copy of the page's scoring (including jokers): change
   both together.
 - `sw.js` must not cache team logos (iPhone Safari then fails to show them) or Supabase data.
-- Bzzoiro's free tier allows 7,500 requests a day; a full refresh uses about 130.
+- Bzzoiro's free tier allows 7,500 requests a day; a full refresh uses about 100.
 - Club logos are loaded from ESPN, not stored here (they are the clubs' trademarks).
 - A forgotten PIN can only be reset in Supabase.
 
