@@ -1,8 +1,7 @@
 # Tahmin Ligi
 
 A Süper Lig 2026–27 and Champions League score-prediction league for four friends, as a phone-friendly
-web app (Turkish). Players sign in with their name and a 4-digit PIN, predict scores, pick a weekly
-joker match, and follow live tables, team pages and match pages.
+web app (Turkish). Players sign in with their name and a 4-digit PIN, predict scores, pick joker matches, and follow live tables, team pages and match pages.
 
 ## How it works
 
@@ -46,8 +45,9 @@ predicted score). From Süper Lig week 13 (and Champions League matches played a
 250, winner (home/away/draw) 200, both teams to score (yes or no) 100, over/under 2.5 goals 100.
 Weeks 1–12 used exact 250, winner 200, both teams to score 150.
 
-From week 14 each player picks one Süper Lig match a week as their joker; their own points from it count
-double. The pick stays hidden from the others until that match's day locks.
+From week 14 each player picks one Süper Lig match a week as their joker, and from December 2026 also one
+match on each Champions League day; their own points from it count double. The pick stays hidden from the
+others until that match's day locks.
 
 Weeks are ranked in two-week periods (12–13, 14–15, …). Champions League matches count in the Süper Lig
 week that follows them.

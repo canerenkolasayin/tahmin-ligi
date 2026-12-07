@@ -164,6 +164,9 @@ a.btn{text-decoration:none;display:inline-block}
 .mcard .mgo{right:5px}
 .mcard.match:first-child{border-top:1px solid var(--line)}
 .mcard.jok{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+/* Champions League: a Turkish team's match gets a cyan left edge (as the old rows had). */
+.mcard.tr{border-left:3px solid var(--accent)}
+.day.mcards .qjline{margin:0}
 .mcard .fixture{align-items:start;gap:6px}
 /* Names stay on one line: on a narrow phone the longest card names ("F.Karagümrük") shrink a
    little to fit their half of the card instead of wrapping. */
@@ -387,6 +390,8 @@ tr.isme td.name::after{content:" (sen)";color:var(--muted);font-weight:400;font-
 .qbox{width:36px;height:38px;border-radius:6px;border:0;padding:0;background:var(--board);color:var(--board-ink);font-family:var(--display);font-weight:700;font-size:22px;text-align:center;display:grid;place-items:center;font-variant-numeric:tabular-nums}
 .qbox.ghost{background:var(--chip);color:var(--muted)}
 .qok{color:var(--good);font-weight:700;font-size:13px;text-align:center}
+/* Champions League: each day's joker panel, above that day's match cards. */
+.qjline{margin:0 0 8px}
 /* Locked Champions League rows: score boxes plus your own prediction underneath. */
 .qbox.live{background:var(--live);color:var(--accent-ink)}
 .qsub{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;font-size:13px;color:var(--muted);padding:1px 0 2px}
@@ -574,7 +579,11 @@ const fmtWday=new Intl.DateTimeFormat("tr-TR",{weekday:"long"}),fmtHm=new Intl.D
 // Match cards use short club names so every name fits on one line at phone width and both teams'
 // form boxes sit at the same height; the match and team pages keep the full name. Add a club here
 // if its name wraps onto two lines on a card.
-const SHORT_NAMES={"Çaykur Rizespor":"Ç.Rizespor","Erzurumspor FK":"Erzurumspor","Fatih Karagümrük":"F.Karagümrük","İstanbul Başakşehir":"İ.Başakşehir"};
+const SHORT_NAMES={"Çaykur Rizespor":"Ç.Rizespor","Erzurumspor FK":"Erzurumspor","Fatih Karagümrük":"F.Karagümrük","İstanbul Başakşehir":"İ.Başakşehir",
+  // Champions League
+  "Feyenoord Rotterdam":"Feyenoord","Paris Saint-Germain":"PSG","Borussia Dortmund":"Dortmund","Manchester United":"Man United",
+  "Shakhtar Donetsk":"Shakhtar","Slovan Bratislava":"Slovan","Manchester City":"Man City","Atlético Madrid":"Atlético",
+  "Bayern Munich":"Bayern","PSV Eindhoven":"PSV","Internazionale":"Inter"};
 const cardName=t=>SHORT_NAMES[t]||t;
 const cardDate=t=>{const d=new Date(t);return fmtWday.format(d)+" "+dshort.format(d)+" "+fmtHm.format(d)};
 const kick=m=>new Date(m.kickoff).getTime();
@@ -609,13 +618,17 @@ function weekBucket(m){
 const poolsFor=m=>weekBucket(m)>=NEW_RULES_WEEK?POOLS:POOLS_OLD;
 /* Two-week periods: 12–13, 14–15, 16–17, ... */
 const periodOf=w=>w-(w%2);
-/* Personal jokers: each player picks one Süper Lig match a week; only their own points from it
-   count double. S.jokers[week][player] = match id, known once that match's day locks (own picks
-   come earlier through S.myJokers). */
+/* Personal jokers: each player picks one Süper Lig match a week and one Champions League match a
+   match day (Istanbul date); only their own points from it count double. A joker "slot" is the
+   Süper Lig week number, or "d" + the date for a Champions League day.
+   S.jokers[slot][player] = match id, known once that match's day locks (own picks come earlier
+   through S.myJokers[slot]); S.jokerVoted[slot] = players who picked a still-hidden joker. */
+const jkSlot=m=>isUcl(m)?"d"+dayOf(m):m.week;
+const jokerAllowed=m=>isUcl(m)||m.week>=JOKER_FROM_WEEK;
 const jokerOf=(pid,w)=>{const x=(S.jokers||{})[w];if(x&&x[pid])return x[pid];return pid===S.me&&S.myJokers?S.myJokers[w]||null:null};
-const isJokerFor=(pid,m)=>!isUcl(m)&&m.week>=JOKER_FROM_WEEK&&jokerOf(pid,m.week)===m.id;
+const isJokerFor=(pid,m)=>jokerAllowed(m)&&jokerOf(pid,jkSlot(m))===m.id;
 /* Players whose joker this match is (only the ones visible to this viewer). */
-const jokersOn=m=>isUcl(m)?[]:S.players.filter(p=>isJokerFor(p.id,m));
+const jokersOn=m=>S.players.filter(p=>isJokerFor(p.id,m));
 /* Each pool is shared equally between the players who got that category right; a player's own
    share is doubled on their joker match (the others' shares don't change).
    NOTE: supabase/functions/push-reminders/index.ts has a copy of this scoring for the weekly summary;
@@ -754,6 +767,7 @@ async function login(pid,pin){
   S.me=pid;S.pin=pin;S.drafts={};
   const mine={};(r.picks||[]).forEach(x=>{mine[x.m]={h:x.h,a:x.a}});S.myPicks=mine;mergeMine();
   S.myJokers={};(r.my_jokers||[]).forEach(x=>{S.myJokers[x.w]=x.m});
+  (r.my_ucl_jokers||[]).forEach(x=>{S.myJokers["d"+x.d]=x.m});
   lsSet("session",JSON.stringify({pid,pin}));pushCheck(true);return true}
 
 /* ---------- Maç Öncesi Bildirimler (push reminders; see push.sql and sw.js) ----------
@@ -886,13 +900,15 @@ function jokerPanel(list){
     h("div",{class:"jkh"},h("span",{class:"jk"},"🃏 ×2"),h("b",{},me?(mm?"Jokerin: "+fixtureText(mm):"Joker maçını seç"):"Haftanın jokerleri")),
     allFixed?null:h("p",{},"Her oyuncu haftanın bir maçını joker seçer; o maçta ",h("b",{},"kendi puanı")," ikiye katlanır. Maçın üstündeki 🃏 simgesine dokun. Seçtiğin maçın günü kilitlenene kadar değiştirebilirsin; seçimin o zamana kadar gizli kalır."),
     h("p",{class:"muted"},who.join(" · ")))}
-/* Pick (or, tapping it again, clear) this player's joker for the week. Saved straight away. */
+/* Pick (or, tapping it again, clear) this player's joker for the week (Süper Lig) or the day
+   (Champions League). Saved straight away. */
 async function voteJoker(m){
-  const w=m.week,me=S.me;if(!me||S.jokerBusy)return;
+  const w=jkSlot(m),me=S.me;if(!me||S.jokerBusy)return;
   S.myJokers=S.myJokers||{};const cur=S.myJokers[w]||null,next=cur===m.id?null:m.id;
   S.myJokers={...S.myJokers,[w]:next};S.jokerBusy=true;render();
   const back=msg=>{S.myJokers={...S.myJokers,[w]:cur};toast(msg,true)};
-  try{const r=await rpc("vote_joker",{p_player:me,p_pin:S.pin,p_week:w,p_match:next});
+  try{const r=isUcl(m)?await rpc("vote_ucl_joker",{p_player:me,p_pin:S.pin,p_day:dayOf(m),p_match:next}):
+      await rpc("vote_joker",{p_player:me,p_pin:S.pin,p_week:w,p_match:next});
     if(!r||!r.ok)back(r&&r.error==="locked"?"Joker maçının günü kilitlendi, değiştirilemez.":r&&r.error==="bad_pin"?"PIN artık geçerli değil. Tekrar giriş yap.":"Joker kaydedilemedi.");
     else{toast(next?"Jokerin: "+fixtureText(m)+". Bu maçta puanın ikiye katlanır.":"Joker seçimin kaldırıldı.");refresh()}}
   catch(e){back(errMsg(e))}
@@ -900,8 +916,8 @@ async function voteJoker(m){
 /* In a match's top line (signed in): the joker button while it can still change, or the badge on
    this player's own joker once it is fixed. */
 function jokerTag(m){
-  if(isUcl(m)||m.week<JOKER_FROM_WEEK||!S.me)return null;
-  const mine=jokerOf(S.me,m.week),cur=mine&&poolOf(m).find(x=>x.id===mine);
+  if(!jokerAllowed(m)||!S.me)return null;
+  const mine=jokerOf(S.me,jkSlot(m)),cur=mine&&poolOf(m).find(x=>x.id===mine);
   const fixed=cur&&locked(cur);
   if(mine===m.id&&fixed)return h("span",{class:"jk",title:"Senin joker maçın: bu maçtaki puanın ikiye katlanır"},"🃏 ×2");
   if(fixed||locked(m))return null;
@@ -963,7 +979,10 @@ function matchRow(m,me){
   if(scored(m))center=h("div",{class:"score"},digit(m.hs,isLive(m)?"livebox":""),h("span",{class:"sep"},":"),digit(m.as,isLive(m)?"livebox":""));
   else if(!st&&me){
     const hv=d?d.h:(mine?String(mine.h):""),av=d?d.a:(mine?String(mine.a):"");
-    const set=(k,v)=>{const cur=S.drafts[m.id]||{h:hv,a:av};cur[k]=v;S.drafts[m.id]=cur;const b=document.getElementById("save");if(b&&!S.saving)b.disabled=false};
+    const set=(k,v)=>{const cur=S.drafts[m.id]||{h:hv,a:av};cur[k]=v;S.drafts[m.id]=cur;
+      // The Champions League save bar counts the unsaved matches.
+      if(isUcl(m)){updateSaveBar();return}
+      const b=document.getElementById("save");if(b&&!S.saving)b.disabled=false};
     center=h("div",{class:"score"},digitIn("ph-"+m.id,hv,m.home+" golü",v=>set("h",v)),h("span",{class:"sep"},":"),digitIn("pa-"+m.id,av,m.away+" golü",v=>set("a",v)));
   } else center=h("div",{class:"score"},digit(mine?mine.h:null,"ghost"),h("span",{class:"sep"},":"),digit(mine?mine.a:null,"ghost"));
   const under=[];
@@ -978,11 +997,11 @@ function matchRow(m,me){
   // Home team pinned to the card's left edge, away team to its right edge.
   const side=(t,cls)=>{const l=logo(t);l.classList.add("tl-c");
     return h("div",{class:"tcol "+cls},l,h("span",{class:"tn",text:cardName(t),title:t}),formEl(t,kick(m)),eksEl(t,m))};
-  const myJoker=me&&!isUcl(m)&&jokerOf(me,m.week)===m.id;
+  const myJoker=me&&isJokerFor(me,m);
   // The date/time and lock status are in the header above the card; inside it only the joker
   // (above the ":") and, once the match has started, its own status (live, full time, ...).
   const jt=jokerTag(m),live=m.state!=="pre"||started(m)?statusChip(m):null;
-  return h("div",{class:"match mcard"+(myJoker?" jok":""),"data-match":m.id},
+  return h("div",{class:"match mcard"+(myJoker?" jok":"")+(hasTR(m)?" tr":""),"data-match":m.id},
     jt||live?h("div",{class:"meta"},h("span",{}),h("span",{class:"metac"},jt),h("span",{class:"metar"},live)):null,
     h("span",{class:"mgo","aria-hidden":"true"},"›"),
     h("div",{class:"fixture"},side(m.home,"th"),center,side(m.away,"ta")),
@@ -1096,7 +1115,7 @@ function standingsView(ms){
     h("section",{class:"panel"},h("h2",{},"Puanlama"),
       h("p",{class:"small muted",style:"margin:0"},"Her maçta puan havuzları var. Her havuz, o kategoriyi doğru bilen oyuncular arasında eşit bölünür; doğru olup olmadığı tahmin ettiğin skordan hesaplanır. Kimse bilemezse o puanlar kimseye verilmez."),
       h("div",{class:"rules"},POOLS.map(([k,l,pool])=>h("div",{class:"rule"},h("b",{},String(pool)),h("span",{},l+{exact:" (iki takımın golü de doğru)",winner:" (ev sahibi, deplasman veya beraberlik)",btts:" (var ya da yok doğru)",ou:" (toplam gol 3+ ya da 0–2 doğru)"}[k])))),
-      h("p",{class:"small muted",style:"margin:0"},h("span",{class:"jk"},"🃏 ×2")," ",`${JOKER_FROM_WEEK}. haftadan itibaren her oyuncu her hafta bir Süper Lig maçını joker seçer: o maçta kendi puanı ikiye katlanır. Seçim, maçın günü kilitlenene kadar değiştirilebilir ve o zamana kadar gizli kalır.`),
+      h("p",{class:"small muted",style:"margin:0"},h("span",{class:"jk"},"🃏 ×2")," ",`${JOKER_FROM_WEEK}. haftadan itibaren her oyuncu her hafta bir Süper Lig maçını, ayrıca her Şampiyonlar Ligi gününde bir maçı joker seçer: o maçta kendi puanı ikiye katlanır. Seçim, maçın günü kilitlenene kadar değiştirilebilir ve o zamana kadar gizli kalır.`),
       h("p",{class:"small muted",style:"margin:0"},`Bu puanlama ${NEW_RULES_WEEK}. haftadan itibaren geçerli (Şampiyonlar Ligi'nde 12. hafta bittikten sonraki maçlar). 1–12. haftalarda Karşılıklı gol 150 puandı ve Üst/Alt yoktu. Örnek: iki oyuncu tam skoru bilirse o havuzdan 125'er puan alır. Bu sezon şu ana kadar ${fin.length} maç tamamlandı. Puanlar eşitse tam skor sayısı fazla olan öne geçer.`)))
 }
 /* Player insights from every finished match a player predicted (Süper Lig and Champions League):
@@ -1302,61 +1321,19 @@ function dirtyCount(){let n=0;for(const id of Object.keys(S.drafts)){const m=S.m
 function updateSaveBar(){const n=dirtyCount(),b=document.getElementById("save"),c=document.getElementById("dirtyn");
   if(b&&!S.saving){b.disabled=!n;b.textContent=n?`Kaydet (${n})`:"Kaydedildi ✓"}
   if(c)c.textContent=n?`${n} maçta kaydedilmemiş değişiklik var`:"Tüm tahminlerin kayıtlı"}
-/* One compact line per match: time · home [h]:[a] away. Typing a digit jumps to the next box. */
-function quickRow(m){
-  const mine=myPick(m),d=S.drafts[m.id],me=S.me;
-  const hv=d?d.h:(mine?String(mine.h):""),av=d?d.a:(mine?String(mine.a):"");
-  const changed=!!d;
-  let mid;
-  if(me){
-    const set=(k,v,el)=>{const cur=S.drafts[m.id]||{h:hv,a:av};cur[k]=v;
-      const same=mine&&String(mine.h)===cur.h&&String(mine.a)===cur.a;
-      if(same||(!mine&&cur.h===""&&cur.a===""))delete S.drafts[m.id];else S.drafts[m.id]=cur;
-      el.closest(".qrow").classList.toggle("changed",!!S.drafts[m.id]);updateSaveBar()};
-    mid=h("div",{class:"qscore"},quickIn("ph-"+m.id,hv,m.home+" golü",(v,el)=>set("h",v,el)),h("span",{class:"sep"},":"),quickIn("pa-"+m.id,av,m.away+" golü",(v,el)=>set("a",v,el)));
-  } else {
-    mid=h("div",{class:"qscore"},h("span",{class:"qbox ghost"},nil()),h("span",{class:"sep"},":"),h("span",{class:"qbox ghost"},nil()));
-  }
-  return h("div",{class:"qrow"+(changed?" changed":"")+(hasTR(m)?" tr":""),"data-match":m.id},
-    h("span",{class:"qh"},teamTag(m.home,true,[formEl(m.home,kick(m)),eksEl(m.home,m)])),mid,h("span",{class:"qa"},teamTag(m.away,false,[formEl(m.away,kick(m)),eksEl(m.away,m)])),
-    h("span",{class:"qok","aria-label":mine?"Kayıtlı":"Tahmin yok"},mine&&!changed?"✓":""))}
-function quickIn(id,val,label,onv){
-  return h("input",{id,class:"qbox",value:val,inputmode:"numeric",pattern:"[0-9]*",maxlength:"2",placeholder:" ","aria-label":label,autocomplete:"off",enterkeyhint:"next",
-    onfocus:e=>e.target.select(),
-    onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();focusNext(e.target)}},
-    oninput:e=>{const el=e.target;el.value=el.value.replace(/\D/g,"").slice(0,2);onv(el.value,el);
-      // Jump on after one digit (scores of 10+ can still be typed by going back to the box).
-      if(el.value.length===1)focusNext(el)}})}
-function focusNext(el){const all=[...document.querySelectorAll("input.qbox")],i=all.indexOf(el);
-  if(i>=0&&i<all.length-1){all[i+1].focus()}else{el.blur();const b=document.getElementById("save");b&&b.scrollIntoView({block:"nearest"})}}
-/* A match on a locked Champions League day: the score (live in red) and, for the signed-in player,
-   only their own prediction, category hits and points. Everyone's picks are in Canlı Tablo. */
-function lockedRow(m){
-  const me=S.me,mine=myPick(m),sc=scored(m),live=isLive(m);
-  const box=v=>h("span",{class:"qbox"+(sc?(live?" live":""):" ghost")},sc?String(v):nil());
-  const status=live?h("span",{class:"st live"},"Canlı"+(m.clock?" · "+m.clock:"")):isFinal(m)?h("span",{class:"st"},"MS"):
-    m.state==="post"?h("span",{class:"st"},/postp/i.test(m.detail||"")?"Ertelendi":"Oynanmadı"):started(m)?h("span",{class:"st"},"Başladı"):null;
-  const sub=[status];
-  if(me){
-    if(!mine)sub.push(h("span",{},"Tahmin yapmadın"));
-    else{sub.push(h("span",{},"Tahminin "+mine.h+"–"+mine.a));
-      if(sc){const r=(matchPoints(m)||{})[me];
-        poolsFor(m).forEach(([k,l])=>sub.push(h("span",{class:"tag"+(r&&r.hit[k]?" hit":""),title:l},SHORT[k])));
-        sub.push(h("span",{class:"pts"+(live?" prov":"")+(r&&r.total===0?" zero":"")},"+"+fmtPts(r?r.total:0)))}}}
-  return h("div",{class:"qrow lockedrow"+(hasTR(m)?" tr":"")+(me&&mine?" mine":""),"data-match":m.id},
-    h("span",{class:"qh"},teamTag(m.home,true)),h("div",{class:"qscore"},box(m.hs),h("span",{class:"sep"},":"),box(m.as)),h("span",{class:"qa"},teamTag(m.away)),h("span",{}),
-    sub.some(Boolean)?h("div",{class:"qsub"},sub.filter(Boolean)):null)}
-/* A day's header: date, lock state and how many of my picks are in. */
-function dayHead(day,list){
-  const lockT=Math.min(...list.map(kick)),isLocked=groupLocked(list[0]);
-  const live=list.some(isLive),done=list.every(m=>m.state==="post");
-  const mineN=S.me?list.filter(myPick).length:null;
-  const chip=live?h("span",{class:"state live"},"Canlı"):done?h("span",{class:"state ft"},"Bitti"):isLocked?h("span",{class:"state lock"},"Kilitli"):
-    h("span",{class:"state open"},"Açık · kilit "+fmtTime.format(new Date(lockT))+" ("+untilText(lockT-now())+")");
-  return h("div",{class:"dayhead"},
-    h("div",{},h("b",{text:fmtDay.format(new Date(list[0].kickoff))}),
-      mineN!=null&&!isLocked?h("span",{class:"prog"+(mineN===list.length?" full":"")},`${mineN}/${list.length}`):null),
-    chip)}
+/* Under a Champions League day's header: how that day's joker works and each player's joker
+   (hidden until the day locks). Nothing on a locked day where nobody played one. */
+function uclJokerLine(dl,isLocked){
+  const k=jkSlot(dl[0]),picked=S.jokerVoted[k]||new Set(),me=S.me;
+  const mm=me&&dl.find(m=>m.id===jokerOf(me,k));
+  const states=S.players.map(p=>{const j=jokerOf(p.id,k),jm=j&&dl.find(x=>x.id===j);
+    return [p,jm?fixtureText(jm):picked.has(p.id)?"seçti (gizli)":null]});
+  if(isLocked&&!states.some(([,t])=>t))return null;
+  const head=isLocked?"Günün jokerleri":!me?"Günün jokerleri":mm?"Jokerin: "+fixtureText(mm):"Bu günün bir maçını joker seç";
+  return h("div",{class:"jkp qjline"},
+    h("div",{class:"jkh"},h("span",{class:"jk"},"🃏 ×2"),h("b",{},head)),
+    !isLocked&&me&&!mm?h("p",{},"Skor kutularının üstündeki 🃏 simgesine dokun; o maçta kendi puanın ikiye katlanır. Gün kilitlenene kadar değiştirebilirsin, o zamana kadar gizli kalır."):null,
+    h("p",{class:"muted"},states.map(([p,t])=>p.short+": "+(t||"seçmedi")).join(" · ")))}
 function uclView(){
   const ms=S.ucl;
   if(!ms.length)return h("div",{class:"list"},h("div",{class:"empty"},h("strong",{},"Şampiyonlar Ligi verisi yok"),"Fikstür bir sonraki skor güncellemesinden sonra burada görünecek."));
@@ -1365,19 +1342,20 @@ function uclView(){
   const days=[...new Set(list.map(dayOf))].map(d=>list.filter(m=>dayOf(m)===d));
   const anyOpen=list.some(m=>!locked(m));
   const n=dirtyCount();
+  // Each day: its joker panel, then the same match cards as Süper Lig Tahmin (one header per
+  // kickoff time with the lock status), then the day's points or lock time.
   const sections=days.map(dl=>{
     const isLocked=groupLocked(dl[0]);
-    const rows=row=>dl.flatMap((m,i)=>{const t=fmtTime.format(new Date(m.kickoff));
-      return i===0||t!==fmtTime.format(new Date(dl[i-1].kickoff))?[h("div",{class:"qtime"},t),row(m)]:[row(m)]});
-    // Locked day: only the signed-in player's own predictions (everyone's are in Canlı Tablo).
     let dayPts=0;if(isLocked&&S.me)dl.forEach(m=>{const r=(matchPoints(m)||{})[S.me];if(r)dayPts+=r.total});
-    return h("section",{class:"day"},dayHead(dayOf(dl[0]),dl),
-      isLocked?h("div",{class:"list qlist"},rows(lockedRow),
-          h("div",{class:"qfoot small muted"},S.me?[dl.some(scored)?h("b",{style:"color:var(--ink)"},`Günün puanın: ${fmtPts(dayPts)} · `):null,"Herkesin tahminleri Canlı Tablo › Şampiyonlar Ligi'nde."]:
-            "Tahminini görmek için giriş yap. Herkesin tahminleri Canlı Tablo › Şampiyonlar Ligi'nde.")):
-        h("div",{class:"list qlist"},rows(quickRow),
-          h("div",{class:"qfoot small muted"},S.me?"Bir rakam yazınca sonraki kutuya geçer. Tahminler "+fmtTime.format(new Date(Math.min(...dl.map(kick))))+"'de, günün ilk maçıyla kilitlenir; herkesinki Canlı Tablo'da görünür.":
-            `Tahmin girenler: ${S.players.filter(p=>dl.some(m=>S.submitted.has(p.id+"|"+m.id))).map(p=>p.short).join(", ")||"henüz kimse"}`)))});
+    const foot=isLocked?(S.me?[dl.some(scored)?h("b",{style:"color:var(--ink)"},`Günün puanın: ${fmtPts(dayPts)} · `):null,"Herkesin tahminleri Canlı Tablo › Şampiyonlar Ligi'nde."]:
+        "Herkesin tahminleri Canlı Tablo › Şampiyonlar Ligi'nde."):
+      S.me?"Bu günün tahminleri "+fmtTime.format(new Date(Math.min(...dl.map(kick))))+"'de, günün ilk maçıyla kilitlenir; herkesinki Canlı Tablo'da görünür.":
+        `Tahmin girenler: ${S.players.filter(p=>dl.some(m=>S.submitted.has(p.id+"|"+m.id))).map(p=>p.short).join(", ")||"henüz kimse"}`;
+    return h("section",{class:"day mcards"},uclJokerLine(dl,isLocked),
+      ...kickGroups(dl).map(g=>[
+        h("div",{class:"mdh"},h("span",{},cardDate(g[0].kickoff)),g.some(m=>m.state==="pre"&&!started(m))?statusChip(g.find(m=>m.state==="pre"&&!started(m))):null),
+        ...g.map(m=>matchRow(m,S.me))]).flat(),
+      h("p",{class:"small muted",style:"margin:0"},foot))});
   return h("div",{class:"ucl",style:"display:flex;flex-direction:column;gap:14px"},
     weekNav(wks,list,"uclWeek",uclTitle),
     sections,
@@ -1690,6 +1668,9 @@ function applyState(st,cached){
     // who have picked a joker that is still hidden.
     S.jokers={};(st.jokers||[]).forEach(x=>{if(x.p)(S.jokers[x.w]=S.jokers[x.w]||{})[x.p]=x.m});
     S.jokerVoted={};(st.joker_voted||[]).forEach(x=>{(S.jokerVoted[x.w]=S.jokerVoted[x.w]||new Set()).add(x.p)});
+    // Champions League day jokers, under the slot "d" + date.
+    (st.ucl_jokers||[]).forEach(x=>{if(x.p)(S.jokers["d"+x.d]=S.jokers["d"+x.d]||{})[x.p]=x.m});
+    (st.ucl_joker_voted||[]).forEach(x=>{const k="d"+x.d;(S.jokerVoted[k]=S.jokerVoted[k]||new Set()).add(x.p)});
     const picks={};(st.picks||[]).forEach(x=>{(picks[x.p]=picks[x.p]||{})[x.m]={h:x.h,a:x.a}});S.picks=picks;mergeMine();
     S.submitted=new Set((st.submitted||[]).map(x=>x.p+"|"+x.m));
     S.syncedAt=st.synced_at;S.loaded=true;

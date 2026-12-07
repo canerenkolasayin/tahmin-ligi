@@ -4,7 +4,7 @@
 -- Security model:
 --   * Every table has row-level security on and no grants to the public (anon) role,
 --     so the web page cannot read or write any table directly.
---   * The page only calls get_state, login, save_picks, change_pin and vote_joker
+--   * The page only calls get_state, login, save_picks, change_pin, vote_joker and vote_ucl_joker
 --     (plus push_subscribe / push_unsubscribe from push.sql).
 --   * PINs are stored as bcrypt hashes and checked inside the database.
 --   * Each match day (Istanbul date) locks when that day's first match kicks off: from then on
@@ -214,6 +214,55 @@ begin
 end
 $$;
 
+-- Champions League day jokers: the same rules, one match per player per match day (Istanbul date).
+create table if not exists public.ucl_joker_votes (
+  player_id   text not null references public.players(id) on delete cascade,
+  day         date not null,
+  match_id    text not null references public.matches(id) on delete cascade,
+  updated_at  timestamptz not null default now(),
+  primary key (player_id, day)
+);
+alter table public.ucl_joker_votes enable row level security;
+revoke all on public.ucl_joker_votes from anon, authenticated;
+
+-- Sets (or clears, with p_match null) this player's joker for a Champions League day.
+create or replace function public.vote_ucl_joker(p_player text, p_pin text, p_day date, p_match text)
+returns json
+language plpgsql
+volatile
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_cur text;
+begin
+  if not _verify_pin(p_player, p_pin) then
+    return json_build_object('ok', false, 'error', 'bad_pin');
+  end if;
+  if p_day is null then
+    return json_build_object('ok', false, 'error', 'bad_input');
+  end if;
+  select match_id into v_cur from ucl_joker_votes where player_id = p_player and day = p_day;
+  if v_cur is not null and _joker_locked(v_cur) then
+    return json_build_object('ok', false, 'error', 'locked');
+  end if;
+  if p_match is null then
+    delete from ucl_joker_votes where player_id = p_player and day = p_day;
+    return json_build_object('ok', true);
+  end if;
+  if not exists (select 1 from matches where id = p_match and comp = 'ucl' and predictable
+                   and (kickoff at time zone 'Europe/Istanbul')::date = p_day) then
+    return json_build_object('ok', false, 'error', 'bad_input');
+  end if;
+  if _joker_locked(p_match) then
+    return json_build_object('ok', false, 'error', 'locked');
+  end if;
+  insert into ucl_joker_votes (player_id, day, match_id, updated_at) values (p_player, p_day, p_match, now())
+  on conflict (player_id, day) do update set match_id = excluded.match_id, updated_at = now();
+  return json_build_object('ok', true);
+end
+$$;
+
 -- Match pages: one row per match with lineups, ratings, values and stats, written only by the Edge
 -- Function (team_extras_save in push.sql); final = over and its stats are in. The page reads a row
 -- with get_match_extra (push.sql).
@@ -258,6 +307,10 @@ as $$
                       from joker_votes where _joker_locked(match_id)),
     'joker_voted', (select coalesce(json_agg(json_build_object('p', player_id, 'w', week)), '[]'::json)
                       from joker_votes where not _joker_locked(match_id)),
+    'ucl_jokers',      (select coalesce(json_agg(json_build_object('p', player_id, 'd', day, 'm', match_id)), '[]'::json)
+                          from ucl_joker_votes where _joker_locked(match_id)),
+    'ucl_joker_voted', (select coalesce(json_agg(json_build_object('p', player_id, 'd', day)), '[]'::json)
+                          from ucl_joker_votes where not _joker_locked(match_id)),
     'synced_at', (select value from meta where key = 'synced_at'),
     'now', now()
   );
@@ -281,7 +334,9 @@ begin
                 from picks where player_id = p_player),
     -- this player's own jokers, including ones not locked yet
     'my_jokers', (select coalesce(json_agg(json_build_object('w', week, 'm', match_id)), '[]'::json)
-                    from joker_votes where player_id = p_player)
+                    from joker_votes where player_id = p_player),
+    'my_ucl_jokers', (select coalesce(json_agg(json_build_object('d', day, 'm', match_id)), '[]'::json)
+                        from ucl_joker_votes where player_id = p_player)
   );
 end
 $$;
@@ -362,5 +417,7 @@ grant execute on function public.login(text, text) to anon, authenticated;
 grant execute on function public.save_picks(text, text, jsonb) to anon, authenticated;
 revoke all on function public.vote_joker(text, text, int, text) from public;
 grant execute on function public.vote_joker(text, text, int, text) to anon, authenticated;
+revoke all on function public.vote_ucl_joker(text, text, date, text) from public;
+grant execute on function public.vote_ucl_joker(text, text, date, text) to anon, authenticated;
 revoke all on function public.change_pin(text, text, text) from public;
 grant execute on function public.change_pin(text, text, text) to anon, authenticated;
